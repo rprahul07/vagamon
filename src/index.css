@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* The page sits on the pale sage canvas; content surfaces float on it,
+     exactly like the app's background/canvas split. */
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+    /* Playfair defaults to old-style figures; prices read better lining. */
+    font-variant-numeric: lining-nums;
+  }
+
+  ::selection {
+    @apply bg-forest text-mist;
+  }
+
+  /* A slim, on-brand scrollbar — the default grey breaks the palette. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-canvas;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-tea/35;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-tea/60;
+  }
+
+  /* Respect the OS setting: everything animated here is decorative. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-[1240px] px-5 sm:px-8;
+  }
+
+  .surface {
+    @apply rounded-3xl border border-line bg-white;
+  }
+
+  /* Frosted panel used for the floating nav and image overlays. */
+  .glass {
+    @apply border border-white/40 bg-white/70 backdrop-blur-xl;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-medium uppercase tracking-[0.18em] text-tea;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold
+      transition-all duration-300 ease-brand disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-forest text-mist shadow-soft hover:-translate-y-0.5 hover:shadow-lift;
+  }
+  .btn-gold {
+    @apply btn bg-gold text-[#22190A] shadow-soft hover:-translate-y-0.5 hover:shadow-lift;
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-white text-forest hover:border-forest/40 hover:bg-beige/40;
+  }
+
+  .field {
+    @apply w-full rounded-2xl border border-line bg-white px-4 py-3 text-sm outline-none
+      transition-colors placeholder:text-muted-fg focus:border-forest/50 focus:ring-4 focus:ring-forest/10;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5
+      text-xs font-medium text-forest transition-colors;
+  }
+  .chip-active {
+    @apply border-forest bg-forest text-mist;
+  }
+
+  /* Image that zooms gently when its card is hovered. */
+  .zoom-img {
+    @apply h-full w-full object-cover transition-transform duration-[1200ms] ease-brand group-hover:scale-[1.07];
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Fades the bottom of a hero image into the page. */
+  .mask-fade-b {
+    -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+    mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+  }
+
+  .shimmer {
+    @apply relative overflow-hidden bg-muted;
+  }
+  .shimmer::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full;
+    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+    animation: shimmer-sweep 1.6s infinite;
+  }
+}
+
+@keyframes shimmer-sweep {
+  100% {
+    transform: translateX(100%);
+  }
+}
