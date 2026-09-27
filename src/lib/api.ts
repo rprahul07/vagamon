@@ -31,7 +31,8 @@ export class ApiError extends Error {
 type Query = Record<string, string | number | boolean | undefined | null>;
 
 function buildUrl(path: string, query?: Query): string {
-  const url = new URL(config.apiBaseUrl + path);
+  // The base may be relative ("/api/v1" behind the Netlify proxy).
+  const url = new URL(config.apiBaseUrl + path, window.location.origin);
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== "") {
       url.searchParams.set(key, String(value));
