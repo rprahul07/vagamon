@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import { useFavorites, useToggleFavorite } from "../../hooks/queries";
 import { useAuth } from "../../hooks/useAuth";
+import { directionsUrl, placeQuery } from "../../lib/maps";
 
 /**
  * Photo banner that opens every listing page.
@@ -127,15 +128,7 @@ export function NavigateLink({
   longitude?: number | null;
   className?: string;
 }) {
-  // The seed catalog has no coordinates, so fall back to a search scoped to
-  // Vagamon — Maps resolves real landmarks like "Thangalpara" correctly.
-  const destination =
-    latitude != null && longitude != null
-      ? `${latitude},${longitude}`
-      : [name, area && area.toLowerCase() !== "vagamon" ? area : null, "Vagamon, Kerala"]
-          .filter(Boolean)
-          .join(", ");
-  const href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+  const href = directionsUrl(placeQuery({ name, area, latitude, longitude }));
 
   return (
     <a href={href} target="_blank" rel="noreferrer" className={className}>

@@ -64,12 +64,18 @@ export default {
           "0%, 100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-10px)" },
         },
+        drift: {
+          from: { transform: "translateX(-12%)" },
+          to: { transform: "translateX(12%)" },
+        },
       },
       animation: {
         "fade-up": "fade-up 0.7s cubic-bezier(0.22,1,0.36,1) both",
         "ken-burns": "ken-burns 18s ease-out alternate infinite",
         marquee: "marquee 38s linear infinite",
         float: "float 6s ease-in-out infinite",
+        drift: "drift 24s ease-in-out infinite alternate",
+        "drift-slow": "drift 38s ease-in-out infinite alternate-reverse",
       },
     },
   },

@@ -12,7 +12,9 @@ import {
 import { Link } from "react-router-dom";
 
 import { BentoTile, MoreTile, PlaceCard, StayCard, TaxiCard, TrekCard } from "../components/cards/Cards";
+import { GeoWatch } from "../components/home/GeoWatch";
 import { Hero } from "../components/home/Hero";
+import { VagamonMap } from "../components/home/VagamonMap";
 import { Reveal, RevealGroup, RevealItem } from "../components/ui/Reveal";
 import { SectionHead, SkeletonCard } from "../components/ui/Primitives";
 import { useActivities, useDestinations, useFeaturedHotels, useTaxis } from "../hooks/queries";
@@ -117,6 +119,9 @@ export default function Home() {
           ))}
         </RevealGroup>
       </section>
+
+      <VagamonMap />
+      <GeoWatch />
 
       {/* -------------------------------------------------------- trekking */}
       <section className="container-page pt-20">
