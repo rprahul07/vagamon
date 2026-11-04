@@ -68,6 +68,10 @@ export default {
           from: { transform: "translateX(-12%)" },
           to: { transform: "translateX(12%)" },
         },
+        ticker: {
+          from: { transform: "translateX(0)" },
+          to: { transform: "translateX(-100%)" },
+        },
       },
       animation: {
         "fade-up": "fade-up 0.7s cubic-bezier(0.22,1,0.36,1) both",
@@ -76,6 +80,7 @@ export default {
         float: "float 6s ease-in-out infinite",
         drift: "drift 24s ease-in-out infinite alternate",
         "drift-slow": "drift 38s ease-in-out infinite alternate-reverse",
+        ticker: "ticker 40s linear infinite",
       },
     },
   },

@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { BentoTile, MoreTile, PlaceCard, StayCard, TaxiCard, TrekCard } from "../components/cards/Cards";
@@ -18,6 +19,7 @@ import { VagamonMap } from "../components/home/VagamonMap";
 import { Reveal, RevealGroup, RevealItem } from "../components/ui/Reveal";
 import { SectionHead, SkeletonCard } from "../components/ui/Primitives";
 import { useActivities, useDestinations, useFeaturedHotels, useTaxis } from "../hooks/queries";
+import { OVERVIEW_STOP } from "../hooks/useMapStops";
 import { photoUrl } from "../lib/photos";
 
 export default function Home() {
@@ -26,10 +28,16 @@ export default function Home() {
   const viewpoints = useDestinations("viewpoint");
   const treks = useActivities("trekking");
   const taxis = useTaxis();
+  const [mapStopId, setMapStopId] = useState(OVERVIEW_STOP.id);
+
+  function openMap(stopId?: string) {
+    setMapStopId(stopId ?? OVERVIEW_STOP.id);
+    document.getElementById("map")?.scrollIntoView({ block: "start" });
+  }
 
   return (
     <>
-      <Hero />
+      <Hero onOpenMap={openMap} />
 
       <TrustStrip />
 
@@ -120,7 +128,7 @@ export default function Home() {
         </RevealGroup>
       </section>
 
-      <VagamonMap />
+      <VagamonMap activeId={mapStopId} onSelect={setMapStopId} />
       <GeoWatch />
 
       {/* -------------------------------------------------------- trekking */}

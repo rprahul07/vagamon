@@ -3,7 +3,7 @@ import { ArrowRight, CalendarClock, MapPin, Phone, RadioTower } from "lucide-rea
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { useSiteSettings } from "../../hooks/queries";
+import { useLiveAlert, useSiteSettings } from "../../hooks/queries";
 import { GEO_NOTES, GEO_SOURCES } from "../../lib/geoWatch";
 import { Reveal } from "../ui/Reveal";
 
@@ -100,8 +100,7 @@ function Hillside() {
  */
 function LiveAlerts() {
   const { data } = useSiteSettings();
-  const a = data?.announcement;
-  const alert = a?.enabled && a.tone === "warning" && a.text.trim() ? a : null;
+  const alert = useLiveAlert();
   const link = alert?.linkUrl && alert.linkLabel ? { url: alert.linkUrl, label: alert.linkLabel } : null;
   const linkClass = "inline-flex items-center gap-1 font-semibold underline underline-offset-4 hover:no-underline";
 
@@ -177,7 +176,7 @@ export function GeoWatch() {
   const [activeId, setActiveId] = useState(GEO_NOTES[0].id);
 
   return (
-    <section id="geo-watch" className="container-page pt-6">
+    <section id="geo-watch" className="container-page scroll-mt-20 pt-6">
       <Reveal>
         <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-b from-[#0F2418] to-forest text-mist">
           <div className="grid lg:grid-cols-[minmax(0,1fr)_420px]">

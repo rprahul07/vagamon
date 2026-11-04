@@ -2,104 +2,20 @@ import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } fr
 import { MapPin, Navigation } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { useDestinations } from "../../hooks/queries";
-import { canPinOnMap, mapEmbedUrl, placeQuery, type MapPlace } from "../../lib/maps";
-import type { Destination } from "../../lib/types";
+import { OVERVIEW_STOP, useMapStops } from "../../hooks/useMapStops";
+import { mapEmbedUrl, placeQuery } from "../../lib/maps";
 import { Reveal } from "../ui/Reveal";
 import { NavigateLink } from "../ui/Shared";
-
-interface Stop {
-  id: string;
-  label: string;
-  note: string;
-  zoom: number;
-  place: MapPlace;
-}
-
-/** Always present, so the map still works if the catalog fails to load. */
-const OVERVIEW: Stop = {
-  id: "overview",
-  label: "All of Vagamon",
-  note: "The whole hill station",
-  zoom: 12,
-  place: { name: "Vagamon" },
-};
-
-function toStop(d: Destination): Stop {
-  return {
-    id: d.id,
-    label: d.name,
-    note: [d.categories[0], d.distanceLabel].filter(Boolean).join(" · "),
-    zoom: 14,
-    place: { name: d.name, area: d.location, latitude: d.latitude, longitude: d.longitude },
-  };
-}
-
-const distanceKm = (d: Destination) => {
-  const km = Number.parseFloat(d.distanceLabel ?? "");
-  return Number.isNaN(km) ? Number.POSITIVE_INFINITY : km;
-};
-
-/* ------------------------------------------------------- contour lines */
-
-/**
- * One wobbly closed ring. The sine terms are fixed, so every render matches.
- * Curving through the midpoints keeps it smooth at any scale with few points.
- */
-function contourRing(cx: number, cy: number, radius: number, seed: number) {
-  const count = 48;
-  const points = Array.from({ length: count }, (_, i) => {
-    const angle = (i / count) * Math.PI * 2;
-    const wobble =
-      1 +
-      0.17 * Math.sin(3 * angle + seed) +
-      0.09 * Math.sin(5 * angle + seed * 1.7) +
-      0.04 * Math.sin(9 * angle + seed * 0.6);
-    return [cx + radius * wobble * Math.cos(angle), cy + radius * wobble * 0.74 * Math.sin(angle)];
-  });
-  const midpoint = (i: number) => {
-    const [ax, ay] = points[i % count];
-    const [bx, by] = points[(i + 1) % count];
-    return `${((ax + bx) / 2).toFixed(1)} ${((ay + by) / 2).toFixed(1)}`;
-  };
-  let d = `M${midpoint(count - 1)} `;
-  points.forEach(([x, y], i) => {
-    d += `Q${x.toFixed(1)} ${y.toFixed(1)} ${midpoint(i)} `;
-  });
-  return `${d}Z`;
-}
-
-const CONTOURS = [
-  ...Array.from({ length: 11 }, (_, i) => contourRing(150, 90, 34 * (i + 1), 1.3)),
-  ...Array.from({ length: 9 }, (_, i) => contourRing(330, 790, 42 * (i + 1), 4.1)),
-];
-
-function Contours() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 1240 800"
-      preserveAspectRatio="xMidYMid slice"
-      className="absolute inset-0 h-full w-full fill-none stroke-tea/25"
-    >
-      {CONTOURS.map((d, i) => (
-        // Every fourth ring is heavier, like the index lines on a survey map.
-        <path key={i} d={d} strokeWidth={i % 4 === 3 ? 1.4 : 0.7} />
-      ))}
-    </svg>
-  );
-}
-
-/* ------------------------------------------------------------- section */
+import { Contours } from "./Contours";
 
 /**
  * The landing page's map: a folded survey sheet with the catalog's places as a
  * trail. Nothing is drawn over the iframe itself, so Google's map, logo and
- * terms stay fully visible.
+ * terms stay fully visible. The selected stop lives in the page, so the hero's
+ * route can open the map on a particular place.
  */
-export function VagamonMap() {
-  const { data } = useDestinations();
-  const [activeId, setActiveId] = useState(OVERVIEW.id);
+export function VagamonMap({ activeId, onSelect }: { activeId: string; onSelect: (stopId: string) => void }) {
+  const stops = useMapStops();
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const reduce = useReducedMotion();
 
@@ -107,21 +23,14 @@ export function VagamonMap() {
   const { scrollYProgress } = useScroll({ target: frame, offset: ["start end", "end start"] });
   const needle = useTransform(scrollYProgress, [0, 1], [-70, 290]);
 
-  const stops = [
-    OVERVIEW,
-    ...(data ?? [])
-      .filter(canPinOnMap)
-      .sort((a, b) => distanceKm(a) - distanceKm(b))
-      .map(toStop),
-  ];
-  const active = stops.find((s) => s.id === activeId) ?? OVERVIEW;
+  const active = stops.find((s) => s.id === activeId) ?? OVERVIEW_STOP;
   const query = placeQuery(active.place);
 
   return (
     <section id="map" className="container-page pt-20">
       <Reveal>
         <div className="relative isolate overflow-hidden rounded-3xl bg-beige">
-          <Contours />
+          <Contours className="stroke-tea/25" />
 
           <div className="relative grid gap-8 p-5 sm:p-8 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-10 lg:p-10">
             <div className="min-w-0">
@@ -145,7 +54,7 @@ export function VagamonMap() {
                       <button
                         type="button"
                         aria-pressed={isActive}
-                        onClick={() => setActiveId(s.id)}
+                        onClick={() => onSelect(s.id)}
                         className={`relative flex w-full items-center gap-3 rounded-full border py-1.5 pl-1.5 pr-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest lg:rounded-2xl lg:border-transparent lg:py-2 lg:pl-2 ${
                           isActive
                             ? "border-forest bg-white lg:bg-white/70"

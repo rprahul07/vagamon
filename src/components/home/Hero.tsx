@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 
 import { addDays, isoDate } from "../../lib/format";
 import { photoUrl } from "../../lib/photos";
+import { GeoTicker } from "./GeoTicker";
+import { HeroRoute } from "./HeroRoute";
 
 const WORDS = ["slowly.", "quietly.", "properly."];
 
@@ -16,9 +18,11 @@ const WORDS = ["slowly.", "quietly.", "properly."];
  * booking without scrolling once — so it is a real form wired to the stays
  * listing, not a decorative bar.
  */
-export function Hero() {
+export function Hero({ onOpenMap }: { onOpenMap: (stopId?: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  // One control for everything that moves here: the map route and the alerts.
+  const [paused, setPaused] = useState(false);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
 
   // The image drifts slower than the page and fades as it leaves — cheap
@@ -28,7 +32,9 @@ export function Hero() {
   const fade = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
 
   return (
-    <section ref={ref} className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
+    // A minimum height, not a fixed one: on a short phone the hero grows to fit
+    // its content rather than pushing the top of it off the screen.
+    <section ref={ref} className="relative flex min-h-[max(100svh,640px)] w-full flex-col overflow-hidden">
       <motion.div className="absolute inset-0" style={reduce ? undefined : { y: imageY }}>
         <img
           src={photoUrl("hero-hills")}
@@ -36,23 +42,44 @@ export function Hero() {
           className="h-[115%] w-full object-cover"
           fetchPriority="high"
         />
+        {/* Mist drifting over the upper hills: above the text, and under the
+            scrims, so it never washes out what's written on the photo. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[4%] h-[30%]">
+          <span className="absolute left-[-10%] top-[10%] h-28 w-[70%] animate-drift rounded-full bg-white/50 blur-3xl" />
+          <span className="absolute right-[-15%] top-[45%] h-28 w-[75%] animate-drift-slow rounded-full bg-white/40 blur-3xl" />
+        </div>
         {/* Two scrims: a dark top for the header, a deep bottom for the text. */}
         <div className="absolute inset-0 bg-gradient-to-b from-ink/55 via-ink/20 to-ink/75" />
       </motion.div>
 
       <motion.div
-        className="container-page relative flex h-full flex-col justify-end pb-28 pt-28 sm:pb-32"
+        className="container-page relative flex flex-1 flex-col justify-end pb-28 pt-20 sm:pb-32 sm:pt-24"
         style={reduce ? undefined : { y: contentY, opacity: fade }}
       >
-        <motion.p
-          className="inline-flex items-center gap-2 self-start rounded-full border border-white/25 bg-ink/35 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.28em] text-white backdrop-blur-md"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-gold shadow-[0_0_12px_2px_rgba(218,167,93,0.8)]" />
-          Vagamon · Kerala · 1,100 m
-        </motion.p>
+        {/* Takes whatever room is free above the text. It's left out on very
+            short phones, where that room belongs to the search. */}
+        <HeroRoute
+          paused={paused}
+          onOpenMap={onOpenMap}
+          className="mb-4 max-h-[320px] min-h-[96px] flex-1 sm:min-h-[130px] [@media(max-width:480px)_and_(max-height:720px)]:hidden"
+        />
+
+        <div className="flex max-w-5xl flex-wrap items-center gap-2.5">
+          <motion.p
+            className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-ink/35 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.28em] text-white backdrop-blur-md"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-gold shadow-[0_0_12px_2px_rgba(218,167,93,0.8)]" />
+            Vagamon · Kerala · 1,100 m
+          </motion.p>
+          <GeoTicker
+            paused={paused}
+            onTogglePause={() => setPaused((p) => !p)}
+            className="basis-full sm:min-w-[320px] sm:flex-1 sm:basis-0"
+          />
+        </div>
 
         <motion.h1
           className="mt-4 max-w-4xl font-serif text-[clamp(2.6rem,7vw,5.2rem)] leading-[1.02] text-white text-balance [text-shadow:0_2px_30px_rgba(16,25,17,0.45)]"
@@ -66,8 +93,10 @@ export function Hero() {
           </span>
         </motion.h1>
 
+        {/* Dropped on very short phones, where the room is better spent keeping
+            the search on the first screen. */}
         <motion.p
-          className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg"
+          className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg [@media(max-width:480px)_and_(max-height:720px)]:hidden"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}

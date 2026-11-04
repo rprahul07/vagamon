@@ -123,6 +123,13 @@ export const useSiteSettings = () =>
     refetchOnWindowFocus: true,
   });
 
+/** The admin's warning-tone announcement, treated as a live hazard alert. */
+export const useLiveAlert = () => {
+  const { data } = useSiteSettings();
+  const a = data?.announcement;
+  return a?.enabled && a.tone === "warning" && a.text.trim() ? a : null;
+};
+
 // --------------------------------------------------------------- bookings
 
 export const useBookings = (enabled = true) =>
