@@ -1,27 +1,19 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { PlaceCard } from "../components/cards/Cards";
-import { EmptyState, ErrorState, SkeletonCard } from "../components/ui/Primitives";
+import { NothingListed } from "../components/ui/NothingListed";
+import { ErrorState, SkeletonCard } from "../components/ui/Primitives";
 import { PageBanner } from "../components/ui/Shared";
 import { useDestinations } from "../hooks/queries";
 import { photoUrl } from "../lib/photos";
 
-/** Category slugs the API filters on (`?category=`), plus "all". */
-const TABS = [
-  { slug: undefined, label: "All places" },
-  { slug: "viewpoint", label: "Viewpoints" },
-  { slug: "trek", label: "Treks" },
-  { slug: "meadow", label: "Meadows" },
-  { slug: "forest", label: "Forests" },
-  { slug: "lake", label: "Lakes" },
-  { slug: "wildlife", label: "Wildlife" },
-] as const;
-
 export default function Places() {
-  const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0]);
-  // The filter runs server-side, so each tab is its own cached query.
-  const { data, isLoading, error, refetch } = useDestinations(tab.slug);
+  const { data, isLoading, error, refetch } = useDestinations();
+  const [category, setCategory] = useState("All");
+
+  const categories = useMemo(() => ["All", ...new Set((data ?? []).flatMap((p) => p.categories))], [data]);
+  const results = (data ?? []).filter((p) => category === "All" || p.categories.includes(category));
 
   return (
     <>
@@ -34,20 +26,20 @@ export default function Places() {
 
       <div className="container-page pt-10">
         <div className="flex flex-wrap gap-2">
-          {TABS.map((t) => (
+          {categories.length > 1 && categories.map((c) => (
             <button
-              key={t.label}
+              key={c}
               type="button"
-              onClick={() => setTab(t)}
-              className={`chip ${tab.label === t.label ? "chip-active" : "hover:border-forest/40"}`}
+              onClick={() => setCategory(c)}
+              className={`chip ${category === c ? "chip-active" : "hover:border-forest/40"}`}
             >
-              {t.label}
+              {c}
             </button>
           ))}
         </div>
 
         <div className="mt-8">
-          {error ? (
+          {error && !data ? (
             <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
           ) : isLoading ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -55,12 +47,12 @@ export default function Places() {
                 <SkeletonCard key={i} />
               ))}
             </div>
-          ) : !data || data.length === 0 ? (
-            <EmptyState title={`No ${tab.label.toLowerCase()} listed yet`} />
+          ) : results.length === 0 ? (
+            <NothingListed title="No places listed right now" />
           ) : (
             <motion.div layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               <AnimatePresence mode="popLayout">
-                {data.map((p) => (
+                {results.map((p) => (
                   <motion.div
                     key={p.id}
                     layout

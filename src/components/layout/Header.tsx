@@ -6,6 +6,7 @@ import { Link, matchPath, NavLink, useLocation, useNavigate } from "react-router
 import { useAuth } from "../../hooks/useAuth";
 import { AnnouncementBar } from "./AnnouncementBar";
 import { useNotifications } from "../../hooks/queries";
+import { useExploreLinks } from "../../hooks/useExploreLinks";
 
 // Pages that open on a light surface rather than a dark photo. Over these the
 // transparent header would put white text on a pale background, so it starts
@@ -20,14 +21,13 @@ const LIGHT_ROUTES = [
   "/messages/:bookingId",
   "/favourites",
   "/notifications",
-];
-
-const LINKS = [
-  { to: "/stays", label: "Stays" },
-  { to: "/experiences", label: "Experiences" },
-  { to: "/places", label: "Places" },
-  { to: "/trekking", label: "Trekking" },
-  { to: "/taxi", label: "Taxi" },
+  "/reset-password",
+  "/contact",
+  "/pricing",
+  "/refunds",
+  "/shipping",
+  "/terms",
+  "/privacy",
 ];
 
 /**
@@ -53,6 +53,24 @@ export function Header() {
 
   const { data: notifications } = useNotifications(!!session);
   const unread = notifications?.filter((n) => !n.isRead).length ?? 0;
+
+  const links = [...useExploreLinks(), { to: "/contact", label: "Contact" }];
+  // Phones have no room for the icons, so the menu carries the account too.
+  const accountLinks = session
+    ? [
+        { to: "/trips", label: "My trips" },
+        { to: "/messages", label: "Messages" },
+        { to: "/notifications", label: unread > 0 ? `Notifications (${unread})` : "Notifications" },
+        { to: "/favourites", label: "Saved" },
+        { to: "/profile", label: "Profile" },
+      ]
+    : [{ to: "/signin", label: "Sign in" }];
+
+  async function leave() {
+    setOpen(false);
+    await signOut();
+    navigate("/");
+  }
 
   return (
     <motion.header
@@ -86,7 +104,7 @@ export function Header() {
           </Link>
 
           <nav className="ml-4 hidden items-center gap-1 lg:flex">
-            {LINKS.map((l) => (
+            {links.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
@@ -131,10 +149,7 @@ export function Header() {
                 <button
                   type="button"
                   aria-label="Sign out"
-                  onClick={async () => {
-                    await signOut();
-                    navigate("/");
-                  }}
+                  onClick={leave}
                   className={`hidden h-10 w-10 place-items-center rounded-full transition-colors sm:grid ${
                     scrolled ? "text-ink/70 hover:bg-beige/60" : "text-white/90 hover:bg-white/15"
                   }`}
@@ -182,7 +197,7 @@ export function Header() {
             className="overflow-hidden border-b border-line bg-mist lg:hidden"
           >
             <nav className="container-page flex flex-col py-4">
-              {LINKS.map((l) => (
+              {links.map((l) => (
                 <NavLink
                   key={l.to}
                   to={l.to}
@@ -192,13 +207,26 @@ export function Header() {
                   {l.label}
                 </NavLink>
               ))}
-              <NavLink
-                to={session ? "/trips" : "/signin"}
-                onClick={() => setOpen(false)}
-                className="rounded-xl px-3 py-3 text-sm font-medium text-forest hover:bg-beige/50"
-              >
-                {session ? "My trips" : "Sign in"}
-              </NavLink>
+              <span className="my-2 h-px bg-line" />
+              {accountLinks.map((l) => (
+                <NavLink
+                  key={l.to}
+                  to={l.to}
+                  onClick={() => setOpen(false)}
+                  className="rounded-xl px-3 py-3 text-sm font-medium text-forest hover:bg-beige/50"
+                >
+                  {l.label}
+                </NavLink>
+              ))}
+              {session && (
+                <button
+                  type="button"
+                  onClick={leave}
+                  className="rounded-xl px-3 py-3 text-left text-sm font-medium text-muted-fg hover:bg-beige/50"
+                >
+                  Sign out
+                </button>
+              )}
             </nav>
           </motion.div>
         )}

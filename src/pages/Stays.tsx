@@ -7,6 +7,7 @@ import { StayCard } from "../components/cards/Cards";
 import { EmptyState, ErrorState, SkeletonCard } from "../components/ui/Primitives";
 import { PageBanner } from "../components/ui/Shared";
 import { useHotels } from "../hooks/queries";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { photoUrl } from "../lib/photos";
 
 type Sort = "recommended" | "price-asc" | "price-desc" | "rating";
@@ -20,9 +21,9 @@ const SORTS: { id: Sort; label: string }[] = [
 
 const PRICE_CAPS = [
   { id: 0, label: "Any price" },
-  { id: 3500, label: "Under ₹3,500" },
-  { id: 5500, label: "Under ₹5,500" },
-  { id: 8000, label: "Under ₹8,000" },
+  { id: 3000, label: "Up to ₹3,000" },
+  { id: 5000, label: "Up to ₹5,000" },
+  { id: 8000, label: "Up to ₹8,000" },
 ];
 
 /**
@@ -33,6 +34,7 @@ const PRICE_CAPS = [
  * search ride along in the URL and are handed to the stay page.
  */
 export default function Stays() {
+  usePageTitle("Stays in Vagamon");
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [category, setCategory] = useState<string>("All");
@@ -47,10 +49,15 @@ export default function Stays() {
     [data],
   );
 
+  // There's nothing to rank by until guests have rated something.
+  const sorts = SORTS.filter((s) => s.id !== "rating" || data?.some((h) => h.rating > 0));
+
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    // Every stay is in Vagamon, so the town's name narrows nothing down.
+    const words = query.toLowerCase().split(/[\s,]+/).filter((w) => w && w !== "vagamon");
     const list = (data ?? []).filter((h) => {
-      if (q && !`${h.name} ${h.location} ${h.category ?? ""}`.toLowerCase().includes(q)) return false;
+      const text = `${h.name} ${h.location} ${h.category ?? ""}`.toLowerCase();
+      if (!words.every((w) => text.includes(w))) return false;
       if (category !== "All" && h.category !== category) return false;
       if (priceCap && h.startingPrice > priceCap) return false;
       if (poolOnly && h.poolType === "none") return false;
@@ -65,6 +72,14 @@ export default function Stays() {
 
   const activeFilters = (category !== "All" ? 1 : 0) + (priceCap ? 1 : 0) + (poolOnly ? 1 : 0);
 
+  function search(value: string) {
+    setQuery(value);
+    const next = new URLSearchParams(params);
+    if (value) next.set("q", value);
+    else next.delete("q");
+    setParams(next, { replace: true });
+  }
+
   // Dates chosen on the landing page, forwarded to each stay.
   const tripQuery = ["checkIn", "checkOut", "guests"]
     .map((k) => (params.get(k) ? `${k}=${params.get(k)}` : null))
@@ -74,27 +89,21 @@ export default function Stays() {
   return (
     <>
       <PageBanner
-        image={photoUrl("stay-misthaven-treehouse")}
+        image={photoUrl("hero-mist")}
         eyebrow="Stays"
         title="Somewhere quiet to wake up"
-        hint="Homestays, treehouses, estate villas — every one approved by a real host before you pay."
+        hint="Resorts, villas and homestays in and around Vagamon. You pay only once the property confirms your room."
       >
         <div className="glass flex max-w-2xl items-center gap-3 rounded-2xl px-4 py-2 shadow-glow">
           <Search className="h-4 w-4 text-tea" />
           <input
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              const next = new URLSearchParams(params);
-              if (e.target.value) next.set("q", e.target.value);
-              else next.delete("q");
-              setParams(next, { replace: true });
-            }}
-            placeholder="Search by name or area — Pine Valley, Kurisumala…"
+            onChange={(e) => search(e.target.value)}
+            placeholder="Search by name or area: Kurisumala, Chottupara…"
             className="w-full bg-transparent py-2 text-sm outline-none placeholder:text-muted-fg"
           />
           {query && (
-            <button type="button" aria-label="Clear" onClick={() => setQuery("")}>
+            <button type="button" aria-label="Clear" onClick={() => search("")}>
               <X className="h-4 w-4 text-muted-fg" />
             </button>
           )}
@@ -149,7 +158,7 @@ export default function Stays() {
               onChange={(e) => setSort(e.target.value as Sort)}
               className="chip cursor-pointer outline-none"
             >
-              {SORTS.map((s) => (
+              {sorts.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.label}
                 </option>
@@ -177,7 +186,7 @@ export default function Stays() {
 
         {/* ------------------------------------------------------ results */}
         <div className="mt-6">
-          {error ? (
+          {error && !data ? (
             <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
           ) : isLoading ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

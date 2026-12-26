@@ -12,6 +12,8 @@ import { useRef, useState } from "react";
 import { useMapStops } from "../../hooks/useMapStops";
 import { Contours } from "./Contours";
 
+/** As many names as fit side by side. The map further down has every stay. */
+const MAX_STOPS = 7;
 const MOVE_MS = 1500;
 const HOLD_MS = 1900;
 
@@ -31,8 +33,8 @@ const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 
 
 /**
  * The map animation on the first screen: a pin walking a route through the
- * catalog's places, nearest first. It's a stylised trail, not to scale, and it
- * leads into the real Google Map further down the page.
+ * first few stays. It's a stylised trail, not to scale, and it leads into the
+ * real Google Map further down the page.
  *
  * The timeline is worked out from a clock that only runs while the panel is on
  * screen and not paused, so pausing can't leave it out of step.
@@ -46,7 +48,7 @@ export function HeroRoute({
   onOpenMap: (stopId?: string) => void;
   className?: string;
 }) {
-  const stops = useMapStops().slice(1);
+  const stops = useMapStops().slice(1, 1 + MAX_STOPS);
   const reduce = useReducedMotion();
   const panel = useRef<HTMLDivElement>(null);
   const inView = useInView(panel);

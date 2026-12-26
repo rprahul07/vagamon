@@ -4,12 +4,14 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { photoUrl } from "../lib/photos";
 
 type Mode = "signin" | "signup";
 
 export default function SignIn() {
-  const { signIn, signUp } = useAuth();
+  usePageTitle("Sign in");
+  const { signIn, signUp, sendPasswordReset } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   // Return the traveller to what they were doing — usually a booking panel.
@@ -23,27 +25,42 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function run(action: () => Promise<void>) {
     setError(null);
     setNotice(null);
     setBusy(true);
     try {
-      if (mode === "signin") {
-        await signIn(email.trim(), password);
-        navigate(from, { replace: true });
-      } else {
-        await signUp(email.trim(), password, name.trim() || "Traveller");
-        // With email confirmation on, sign-up returns no session: say so
-        // plainly instead of looking like the button did nothing.
-        setNotice("Account created. Check your email to confirm it, then sign in.");
-        setMode("signin");
-      }
+      await action();
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void run(async () => {
+      if (mode === "signin") {
+        await signIn(email.trim(), password);
+      } else if (!(await signUp(email.trim(), password, name.trim()))) {
+        setNotice("Account created. Open the link we've emailed you to confirm it, then sign in.");
+        setMode("signin");
+        return;
+      }
+      navigate(from, { replace: true });
+    });
+  }
+
+  function forgotPassword() {
+    if (!email.trim()) {
+      setError("Type your email address first, then select this again.");
+      return;
+    }
+    void run(async () => {
+      await sendPasswordReset(email.trim());
+      setNotice("If there's an account with that email, we've sent it a link to choose a new password.");
+    });
   }
 
   return (
@@ -60,7 +77,7 @@ export default function SignIn() {
         <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/25 to-ink/40" />
         <div className="absolute bottom-14 left-12 right-12 text-white">
           <p className="font-serif text-4xl leading-tight">Travel at Vagamon&rsquo;s pace.</p>
-          <p className="mt-3 max-w-sm text-white/75">One account for the app and the web — your trips follow you.</p>
+          <p className="mt-3 max-w-sm text-white/75">One account for the app and the web, so your trips follow you.</p>
         </div>
       </div>
 
@@ -76,7 +93,10 @@ export default function SignIn() {
               <button
                 key={m}
                 type="button"
-                onClick={() => setMode(m)}
+                onClick={() => {
+                  setMode(m);
+                  setError(null);
+                }}
                 className="relative rounded-full py-2.5 text-sm font-semibold"
               >
                 {mode === m && (
@@ -99,7 +119,15 @@ export default function SignIn() {
                 >
                   <label className="block">
                     <span className="text-sm font-medium">Your name</span>
-                    <input value={name} onChange={(e) => setName(e.target.value)} className="field mt-1.5" placeholder="Ananya Iyer" />
+                    <input
+                      required
+                      autoComplete="name"
+                      maxLength={80}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="field mt-1.5"
+                      placeholder="As on your ID"
+                    />
                   </label>
                 </motion.div>
               )}
@@ -130,6 +158,17 @@ export default function SignIn() {
               />
             </label>
 
+            {mode === "signin" && (
+              <button
+                type="button"
+                onClick={forgotPassword}
+                disabled={busy}
+                className="text-sm font-semibold text-forest underline-offset-4 hover:underline"
+              >
+                Forgot your password?
+              </button>
+            )}
+
             {error && <p className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
             {notice && <p className="rounded-xl bg-success/10 px-3 py-2 text-sm text-success">{notice}</p>}
 
@@ -137,6 +176,19 @@ export default function SignIn() {
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               {mode === "signin" ? "Sign in" : "Create account"}
             </button>
+            {mode === "signup" && (
+              <p className="text-center text-xs text-muted-fg">
+                By creating an account you agree to our{" "}
+                <Link to="/terms" className="underline underline-offset-2">
+                  terms
+                </Link>{" "}
+                and{" "}
+                <Link to="/privacy" className="underline underline-offset-2">
+                  privacy policy
+                </Link>
+                .
+              </p>
+            )}
           </form>
 
           <p className="mt-8 text-center text-sm text-muted-fg">

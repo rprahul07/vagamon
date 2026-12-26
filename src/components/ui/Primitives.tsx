@@ -25,7 +25,9 @@ export function SectionHead({
   );
 }
 
+/** Nothing at all until someone has rated it: "0.0" would read as a bad score. */
 export function Rating({ value, count }: { value: number; count?: number }) {
+  if (!value) return null;
   return (
     <span className="inline-flex items-center gap-1 text-sm">
       <Star className="h-3.5 w-3.5 fill-gold text-gold" />

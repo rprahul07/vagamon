@@ -8,10 +8,11 @@
 
 import type { PaymentOrder } from "../hooks/queries";
 
+/** What the API needs to confirm the payment (POST /payments/verify). */
 export interface RazorpaySuccess {
-  orderId: string;
-  paymentId: string;
-  signature: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
 }
 
 interface RazorpayResponse {
@@ -75,6 +76,10 @@ export async function openCheckout(
       return;
     }
 
+    // A failed attempt leaves the window open so the guest can try another way
+    // to pay. Only closing it ends the payment, so keep the reason until then.
+    let failure: string | undefined;
+
     const rzp = new window.Razorpay({
       key: order.keyId,
       order_id: order.orderId,
@@ -86,14 +91,16 @@ export async function openCheckout(
       theme: { color: "#1B412A" },
       handler: (res: RazorpayResponse) =>
         resolve({
-          orderId: res.razorpay_order_id,
-          paymentId: res.razorpay_payment_id,
-          signature: res.razorpay_signature,
+          razorpayOrderId: res.razorpay_order_id,
+          razorpayPaymentId: res.razorpay_payment_id,
+          razorpaySignature: res.razorpay_signature,
         }),
-      modal: { ondismiss: () => reject(new PaymentDismissed()) },
+      modal: { ondismiss: () => reject(failure ? new Error(failure) : new PaymentDismissed()) },
     });
 
-    rzp.on("payment.failed", (r) => reject(new Error(r.error?.description ?? "The payment failed.")));
+    rzp.on("payment.failed", (r) => {
+      failure = r.error?.description ?? "The payment failed.";
+    });
     rzp.open();
   });
 }

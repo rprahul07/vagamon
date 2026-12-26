@@ -31,7 +31,7 @@ export default function Chat() {
   }, [thread?.messages?.length]);
 
   if (isLoading) return <div className="pt-40"><Spinner label="Opening conversation…" /></div>;
-  if (error || !thread)
+  if (!thread)
     return (
       <div className="container-page pt-40">
         <ErrorState message={(error as Error)?.message ?? "Conversation not found."} onRetry={() => refetch()} />

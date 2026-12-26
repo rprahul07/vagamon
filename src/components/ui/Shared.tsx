@@ -3,7 +3,7 @@ import { ArrowLeft, Heart, Navigation, PauseCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { useFavorites, useToggleFavorite } from "../../hooks/queries";
+import { useFavorites, useSiteSettings, useToggleFavorite } from "../../hooks/queries";
 import { useAuth } from "../../hooks/useAuth";
 import { directionsUrl, placeQuery } from "../../lib/maps";
 
@@ -150,6 +150,16 @@ export function BackLink({ fallback, label }: { fallback: string; label: string 
       <ArrowLeft className="h-4 w-4" />
       {label}
     </button>
+  );
+}
+
+/** Shown wherever a guest books or pays while Razorpay is on test keys. */
+export function TestModeNote() {
+  if (!useSiteSettings().data?.payments?.testMode) return null;
+  return (
+    <p className="rounded-2xl border border-warning/40 bg-warning/15 px-4 py-3 text-sm text-[#6E5410]">
+      This site is in test mode. No money is taken, and bookings aren&apos;t real yet.
+    </p>
   );
 }
 

@@ -1,6 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { api, idempotencyKey } from "../lib/api";
+import type { RazorpaySuccess } from "../lib/razorpay";
 import type {
   Activity,
   ActivityDetail,
@@ -15,6 +17,7 @@ import type {
   Hotel,
   HotelDetail,
   MessageThread,
+  PaymentTarget,
   Profile,
   Review,
   RoomAvailability,
@@ -31,9 +34,9 @@ export const keys = {
   hotelsFeatured: ["hotels", "featured"] as const,
   hotel: (id: string) => ["hotel", id] as const,
   hotelReviews: (id: string) => ["hotel", id, "reviews"] as const,
-  destinations: (category?: string) => ["destinations", category ?? "all"] as const,
+  destinations: ["destinations"] as const,
   destination: (id: string) => ["destination", id] as const,
-  activities: (category?: string) => ["activities", category ?? "all"] as const,
+  activities: ["activities"] as const,
   activity: (id: string) => ["activity", id] as const,
   taxis: ["taxis"] as const,
   bookings: ["bookings"] as const,
@@ -68,23 +71,24 @@ export const useHotelReviews = (id: string) =>
   });
 
 /**
- * Live per-room availability for a date range. Disabled until the range is
- * valid — the API rejects past or inverted dates with a 400.
+ * Rooms left and the exact price for a date range and party. Disabled until the
+ * range is valid — the API rejects past or inverted dates with a 400. While a
+ * change loads, the last answer stays up as placeholder data.
  */
-export const useAvailability = (hotelId: string, checkIn: string, checkOut: string, guests: number) =>
+export const useAvailability = (hotelId: string, checkIn: string, checkOut: string, adults: number, children: number) =>
   useQuery({
-    queryKey: ["availability", hotelId, checkIn, checkOut, guests],
+    queryKey: ["availability", hotelId, checkIn, checkOut, adults, children],
     queryFn: () =>
-      api.get<RoomAvailability[]>(`/hotels/${hotelId}/availability`, { checkIn, checkOut, guests }),
+      api.get<RoomAvailability[]>(`/hotels/${hotelId}/availability`, { checkIn, checkOut, adults, children }),
     enabled: !!hotelId && !!checkIn && !!checkOut && checkOut > checkIn,
+    placeholderData: keepPreviousData,
     staleTime: 20_000,
   });
 
-/** [category] is a slug: 'viewpoint', 'trek', 'meadow'… */
-export const useDestinations = (category?: string) =>
+export const useDestinations = () =>
   useQuery({
-    queryKey: keys.destinations(category),
-    queryFn: () => api.get<Destination[]>("/destinations", { limit: 50, category }),
+    queryKey: keys.destinations,
+    queryFn: () => api.get<Destination[]>("/destinations", { limit: 50 }),
   });
 
 export const useDestination = (id: string) =>
@@ -94,10 +98,10 @@ export const useDestination = (id: string) =>
     enabled: !!id,
   });
 
-export const useActivities = (category?: string) =>
+export const useActivities = () =>
   useQuery({
-    queryKey: keys.activities(category),
-    queryFn: () => api.get<Activity[]>("/activities", { limit: 50, category }),
+    queryKey: keys.activities,
+    queryFn: () => api.get<Activity[]>("/activities", { limit: 50 }),
   });
 
 export const useActivity = (id: string) =>
@@ -144,20 +148,29 @@ export const useBooking = (id: string) =>
     queryKey: keys.booking(id),
     queryFn: () => api.get<BookingDetail>(`/bookings/${id}`),
     enabled: !!id,
+    // Until it's settled, an approval or a payment can come in at any moment.
+    refetchInterval: (query) => (query.state.data?.status === "pending" ? 30_000 : false),
   });
 
 /**
- * Creates a stay request (or an activity booking).
+ * Sends a stay request.
  *
- * Hotel bookings land as `pending`/`pending`: the host must approve and assign
- * a room before the guest can pay. Nothing is charged here.
+ * It lands as `pending`/`pending`: the host must approve and assign a room
+ * before the guest can pay. Nothing is charged here.
  */
 export function useCreateBooking() {
   const qc = useQueryClient();
+  // The same request keeps its key until it goes through, so trying again after
+  // a lost connection returns the first booking instead of making a second.
+  const attempt = useRef({ body: "", key: "" });
   return useMutation({
-    mutationFn: (body: CreateBookingBody) =>
-      api.post<Booking>("/bookings", body, { "Idempotency-Key": idempotencyKey() }),
+    mutationFn: (request: CreateBookingBody) => {
+      const body = JSON.stringify(request);
+      if (attempt.current.body !== body) attempt.current = { body, key: idempotencyKey() };
+      return api.post<Booking>("/bookings", request, { "Idempotency-Key": attempt.current.key });
+    },
     onSuccess: () => {
+      attempt.current = { body: "", key: "" };
       qc.invalidateQueries({ queryKey: keys.bookings });
       qc.invalidateQueries({ queryKey: keys.notifications });
     },
@@ -167,11 +180,10 @@ export function useCreateBooking() {
 export function useCancelBooking() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
-      api.post<Booking>(`/bookings/${id}/cancel`, reason ? { reason } : {}),
-    onSuccess: (_d, v) => {
+    mutationFn: (id: string) => api.post<Booking>(`/bookings/${id}/cancel`, {}),
+    onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: keys.bookings });
-      qc.invalidateQueries({ queryKey: keys.booking(v.id) });
+      qc.invalidateQueries({ queryKey: keys.booking(id) });
     },
   });
 }
@@ -187,45 +199,11 @@ export interface PaymentOrder {
   keyId: string;
 }
 
-/**
- * Opens a Razorpay order.
- *
- * Two shapes, matching the two booking flows the API supports:
- *   - an approved stay: pass `bookingId` and the SERVER reads the amount off
- *     that row, so a tampered client price is impossible;
- *   - an activity (pay-then-book): pass the amount, since no booking exists.
- */
-export const createPaymentOrder = (target: { bookingId: string } | { amountRupees: number }) =>
-  api.post<PaymentOrder>(
-    "/payments/order",
-    "bookingId" in target
-      ? { bookingId: target.bookingId, currency: "INR" }
-      : { amount: target.amountRupees, currency: "INR" },
-  );
+/** Opens a Razorpay order. The server works out the amount, never the browser. */
+export const createPaymentOrder = (target: PaymentTarget) => api.post<PaymentOrder>("/payments/order", target);
 
-interface RazorpayResult {
-  orderId: string;
-  paymentId: string;
-  signature: string;
-}
-
-/** Settles an approved stay. `/verify` confirms the existing booking. */
-export const verifyStayPayment = (bookingId: string, r: RazorpayResult) =>
-  api.post<Booking>("/payments/verify", {
-    bookingId,
-    razorpayOrderId: r.orderId,
-    razorpayPaymentId: r.paymentId,
-    razorpaySignature: r.signature,
-  });
-
-/** Settles an activity: the booking is created only once payment verifies. */
-export const verifyActivityPayment = (booking: CreateBookingBody, r: RazorpayResult) =>
-  api.post<Booking>("/payments/verify", {
-    booking,
-    razorpayOrderId: r.orderId,
-    razorpayPaymentId: r.paymentId,
-    razorpaySignature: r.signature,
-  });
+/** Confirms a payment, and with it the booking it was for. */
+export const verifyPayment = (result: RazorpaySuccess) => api.post<Booking>("/payments/verify", result);
 
 // -------------------------------------------------------------- favorites
 
@@ -301,8 +279,9 @@ export const markThreadRead = (bookingId: string) => api.post(`/messages/${booki
 
 // ---------------------------------------------------------------- profile
 
-export const useProfile = (enabled = true) =>
-  useQuery({ queryKey: keys.profile, queryFn: () => api.get<Profile>("/me"), enabled });
+export const profileQuery = { queryKey: keys.profile, queryFn: () => api.get<Profile>("/me") };
+
+export const useProfile = (enabled = true) => useQuery({ ...profileQuery, enabled });
 
 export function useUpdateProfile() {
   const qc = useQueryClient();

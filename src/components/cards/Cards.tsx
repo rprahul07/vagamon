@@ -3,7 +3,7 @@ import { Clock, Footprints, MapPin, Mountain, Phone, Users, Waves } from "lucide
 import { Link } from "react-router-dom";
 
 import { inr } from "../../lib/format";
-import { imageFor } from "../../lib/photos";
+import { imageFor, smallPhoto } from "../../lib/photos";
 import type { Activity, Destination, Hotel, TaxiService } from "../../lib/types";
 import { Badge, Rating } from "../ui/Primitives";
 
@@ -21,7 +21,7 @@ export function StayCard({ stay, query }: { stay: Hotel; query?: string }) {
         className="surface flex h-full flex-col overflow-hidden shadow-soft transition-shadow duration-500 hover:shadow-lift"
       >
         <div className="relative h-56 overflow-hidden">
-          <img src={imageFor("stay", stay)} alt={stay.name} loading="lazy" className="zoom-img" />
+          <img src={smallPhoto(imageFor(stay))} alt={stay.name} loading="lazy" className="zoom-img" />
           <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-ink/60 to-transparent" />
           <div className="absolute left-4 top-4 flex flex-wrap gap-2">
             {stay.category && <Badge>{stay.category}</Badge>}
@@ -35,6 +35,7 @@ export function StayCard({ stay, query }: { stay: Hotel; query?: string }) {
           <div className="absolute bottom-4 left-4 flex items-center gap-1.5 text-xs font-medium text-white/90">
             <MapPin className="h-3.5 w-3.5" />
             {stay.location}
+            {stay.distanceFromCenterKm !== null && ` · ${stay.distanceFromCenterKm} km from town`}
           </div>
         </div>
 
@@ -45,7 +46,7 @@ export function StayCard({ stay, query }: { stay: Hotel; query?: string }) {
           </div>
           <div className="mt-auto flex items-end justify-between pt-5">
             <p className="text-sm text-muted-fg">
-              <span className="font-serif text-2xl text-ink">{inr(stay.startingPrice)}</span> / night
+              <span className="font-serif text-2xl text-ink">{inr(stay.startingPrice)}</span> / night + GST
             </p>
             <span className="text-sm font-semibold text-forest transition-transform duration-300 group-hover:translate-x-1">
               View →
@@ -65,7 +66,7 @@ export function ActivityCard({ activity }: { activity: Activity }) {
         className="surface flex h-full flex-col overflow-hidden shadow-soft transition-shadow duration-500 hover:shadow-lift"
       >
         <div className="relative h-52 overflow-hidden">
-          <img src={imageFor("activity", activity)} alt={activity.name} loading="lazy" className="zoom-img" />
+          <img src={imageFor(activity)} alt={activity.name} loading="lazy" className="zoom-img" />
           <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-ink/55 to-transparent" />
           {activity.category && (
             <span className="absolute left-4 top-4">
@@ -108,7 +109,7 @@ export function PlaceCard({ place }: { place: Destination }) {
         className="surface flex h-full flex-col overflow-hidden shadow-soft transition-shadow duration-500 hover:shadow-lift"
       >
         <div className="relative h-52 overflow-hidden">
-          <img src={imageFor("place", place)} alt={place.name} loading="lazy" className="zoom-img" />
+          <img src={imageFor(place)} alt={place.name} loading="lazy" className="zoom-img" />
           <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-ink/55 to-transparent" />
           <span className="absolute left-4 top-4">
             <Badge>{place.categories[0] ?? "Place"}</Badge>
@@ -123,7 +124,7 @@ export function PlaceCard({ place }: { place: Destination }) {
           <div className="flex items-start justify-between gap-3">
             <h3 className="font-serif text-lg leading-snug">{place.name}</h3>
             <span className="shrink-0 text-sm font-semibold text-forest">
-              {fee && fee > 0 ? inr(fee) : "Free"}
+              {fee === null ? null : fee > 0 ? inr(fee) : "Free"}
             </span>
           </div>
           {place.shortDescription && (
@@ -147,7 +148,7 @@ export function TrekCard({ trek }: { trek: Activity }) {
         className="surface flex h-full flex-col overflow-hidden shadow-soft transition-shadow duration-500 hover:shadow-lift"
       >
         <div className="relative h-48 overflow-hidden">
-          <img src={imageFor("activity", trek)} alt={trek.name} loading="lazy" className="zoom-img" />
+          <img src={imageFor(trek)} alt={trek.name} loading="lazy" className="zoom-img" />
           <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-ink/60 to-transparent" />
           <span className="absolute left-4 top-4 flex gap-2">
             <Badge tone="forest">
@@ -245,7 +246,7 @@ export function BentoTile({ activity, lead = false }: { activity: Activity; lead
         }`}
       >
         <img
-          src={imageFor("activity", activity)}
+          src={imageFor(activity)}
           alt={activity.name}
           loading="lazy"
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1400ms] ease-brand group-hover:scale-[1.08]"

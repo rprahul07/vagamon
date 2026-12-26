@@ -25,14 +25,21 @@ export interface Hotel {
   isFavorite: boolean;
   poolType: PoolType;
   poolLabel: string | null;
+  distanceFromCenterKm: number | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface RoomType {
   id: string;
   name: string;
   description: string | null;
+  /** Per night before GST, for up to `baseGuests` people. */
   basePrice: number;
   capacity: number;
+  baseGuests: number;
+  extraAdultPrice: number;
+  extraChildPrice: number;
   bedType: string | null;
   sizeSqft: number | null;
   totalRooms: number;
@@ -43,7 +50,6 @@ export interface RoomType {
 
 export interface HotelDetail extends Hotel {
   description: string | null;
-  distanceFromCenterKm: number | null;
   checkInTime: string;
   checkOutTime: string;
   cancellationPolicy: string | null;
@@ -152,6 +158,8 @@ export interface TaxiService {
 export interface Booking {
   id: string;
   type: "hotel" | "activity";
+  /** The stay this is for. */
+  hotelId: string | null;
   title: string;
   imageUrl: string | null;
   location: string;
@@ -174,7 +182,6 @@ export interface Booking {
   awaitingApproval: boolean;
   awaitingPayment: boolean;
   approvedAt: string | null;
-  roomNumber: string | null;
   hostNote: string | null;
   rejectionReason: string | null;
   paymentDueAt: string | null;
@@ -243,7 +250,10 @@ export interface FavoriteItem {
   createdAt: string;
 }
 
-/** GET /hotels/:id/availability — one row per room type for the dates. */
+/**
+ * GET /hotels/:id/availability — one row per room type for the dates and party.
+ * The amounts are what a request made now would cost.
+ */
 export interface RoomAvailability {
   roomTypeId: string;
   roomTypeName: string;
@@ -253,6 +263,12 @@ export interface RoomAvailability {
   minAvailable: number;
   isAvailable: boolean;
   estimatedSubtotal: number;
+  extraAdults: number;
+  extraChildren: number;
+  extrasAmount: number;
+  taxRate: number;
+  taxAmount: number;
+  totalAmount: number;
 }
 
 export interface ThreadContact {
@@ -289,18 +305,20 @@ export interface BookingMessage {
   readAt: string | null;
 }
 
-/** Body accepted by POST /bookings and nested in POST /payments/verify. */
-export type CreateBookingBody =
-  | {
-      type: "hotel";
-      hotelId: string;
-      roomTypeId: string;
-      checkIn: string;
-      checkOut: string;
-      guests: { adults: number; children: number; infants: number };
-      extras: { label: string; unitPrice: number; quantity: number }[];
-    }
-  | { type: "activity"; activityId: string; slotId: string; participants: number };
+/** POST /bookings: a request for a stay. */
+export interface CreateBookingBody {
+  type: "hotel";
+  hotelId: string;
+  roomTypeId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: { adults: number; children: number; infants: number };
+}
+
+/** POST /payments/order: an approved stay, or an experience to pay for and book. */
+export type PaymentTarget =
+  | { bookingId: string }
+  | { booking: { type: "activity"; activityId: string; slotId: string; participants: number } };
 
 /** GET /settings — app-wide switches set from the admin console (src/modules/settings). */
 export interface SiteSettings {
@@ -311,6 +329,15 @@ export interface SiteSettings {
     linkUrl: string | null;
     tone: "info" | "success" | "warning";
   };
-  support: { email: string | null; phone: string | null; whatsapp: string | null; address: string | null };
+  support: {
+    /** The registered name behind VagamonHub. */
+    businessName: string | null;
+    email: string | null;
+    phone: string | null;
+    whatsapp: string | null;
+    address: string | null;
+  };
   bookings: { paused: boolean; message: string };
+  /** In test mode Razorpay takes no money, so the site says so. */
+  payments: { enabled: boolean; testMode: boolean };
 }

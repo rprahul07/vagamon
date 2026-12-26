@@ -27,7 +27,7 @@ export default function Profile() {
   }, [data]);
 
   if (isLoading) return <div className="pt-40"><Spinner /></div>;
-  if (error || !data)
+  if (!data)
     return (
       <div className="container-page pt-40">
         <ErrorState message={(error as Error)?.message ?? "Could not load profile."} onRetry={() => refetch()} />

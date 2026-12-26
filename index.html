@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VagamonHub — Stays, treks & experiences in Vagamon</title>
+    <title>VagamonHub | Stays in Vagamon, Kerala</title>
     <meta
       name="description"
-      content="Book handpicked stays, guided treks and local experiences in Vagamon, Kerala. Request first, pay once your host approves."
+      content="Handpicked resorts, villas and homestays in Vagamon, Kerala, with real photos and prices. Send a request, and pay only once the property approves."
     />
     <meta name="theme-color" content="#1B412A" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -20,7 +20,13 @@
     />
 
     <!-- The hero image is the LCP element; fetch it before the JS arrives. -->
-    <link rel="preload" as="image" href="/photos/hero-hills.jpg" />
+    <link
+      rel="preload"
+      as="image"
+      href="/photos/hero-hills.jpg"
+      imagesrcset="/photos/hero-hills-small.jpg 900w, /photos/hero-hills.jpg 1600w"
+      imagesizes="(max-aspect-ratio: 3/4) 78vh, 100vw"
+    />
 
     <!-- Razorpay Checkout itself is loaded on demand (src/lib/razorpay.ts);
          warming the connection keeps the pay step snappy. -->

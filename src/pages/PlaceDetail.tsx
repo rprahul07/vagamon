@@ -10,33 +10,26 @@ import { useDestination, useFeaturedHotels } from "../hooks/queries";
 import { inr } from "../lib/format";
 import { imageFor } from "../lib/photos";
 
-const FALLBACK_HIGHLIGHTS = [
-  "Best at sunrise for the golden light",
-  "Carry water — stalls are few on the trail",
-  "Good for photography and quiet walks",
-];
-
 export default function PlaceDetail() {
   const { id = "" } = useParams();
   const { data: place, isLoading, error, refetch } = useDestination(id);
   const stays = useFeaturedHotels();
 
   if (isLoading) return <div className="pt-40"><Spinner label="Opening the place…" /></div>;
-  if (error || !place)
+  if (!place)
     return (
       <div className="container-page pt-40">
         <ErrorState message={(error as Error)?.message ?? "Not found."} onRetry={() => refetch()} />
       </div>
     );
 
-  const highlights = place.highlights.length > 0 ? place.highlights : FALLBACK_HIGHLIGHTS;
   const fee = place.entryFee;
 
   return (
     <>
       <section className="relative h-[70vh] min-h-[460px] overflow-hidden">
         <motion.img
-          src={imageFor("place", place)}
+          src={imageFor(place)}
           alt={place.name}
           className="absolute inset-0 h-full w-full object-cover"
           initial={{ scale: 1.14 }}
@@ -76,27 +69,35 @@ export default function PlaceDetail() {
             </p>
           </Reveal>
 
-          <Reveal>
-            <h2 className="mt-10 font-serif text-2xl">Good to know</h2>
-            <ul className="mt-4 space-y-3">
-              {highlights.map((h) => (
-                <li key={h} className="flex items-start gap-3 text-sm">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-gold" />
-                  {h}
-                </li>
-              ))}
-            </ul>
-          </Reveal>
+          {place.highlights.length > 0 && (
+            <Reveal>
+              <h2 className="mt-10 font-serif text-2xl">Good to know</h2>
+              <ul className="mt-4 space-y-3">
+                {place.highlights.map((h) => (
+                  <li key={h} className="flex items-start gap-3 text-sm">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-gold" />
+                    {h}
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          )}
         </div>
 
         <aside className="lg:sticky lg:top-28 lg:self-start">
           <div className="surface space-y-4 p-6 shadow-lift">
             <Info icon={<MapPin className="h-4 w-4" />} label="Distance" value={place.distanceLabel ? `${place.distanceLabel} from town` : place.location} />
-            <Info icon={<Sun className="h-4 w-4" />} label="Best time" value={place.bestTimeToVisit ?? "Any time"} />
-            <Info icon={<Ticket className="h-4 w-4" />} label="Entry" value={fee && fee > 0 ? `${inr(fee)} per person` : "Free — no ticket needed"} />
-            <div className="flex items-center justify-between border-t border-line pt-4">
-              <Rating value={place.rating} count={place.reviewCount} />
-            </div>
+            {place.bestTimeToVisit && (
+              <Info icon={<Sun className="h-4 w-4" />} label="Best time" value={place.bestTimeToVisit} />
+            )}
+            {fee !== null && (
+              <Info icon={<Ticket className="h-4 w-4" />} label="Entry" value={fee > 0 ? `${inr(fee)} per person` : "Free"} />
+            )}
+            {place.rating > 0 && (
+              <div className="border-t border-line pt-4">
+                <Rating value={place.rating} count={place.reviewCount} />
+              </div>
+            )}
             <NavigateLink
               name={place.name}
               area={place.location}

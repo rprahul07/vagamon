@@ -1,6 +1,8 @@
-import { canPinOnMap, type MapPlace } from "../lib/maps";
-import type { Destination } from "../lib/types";
-import { useDestinations } from "./queries";
+import { useMemo } from "react";
+
+import type { MapPlace } from "../lib/maps";
+import type { Hotel } from "../lib/types";
+import { useHotels } from "./queries";
 
 export interface MapStop {
   id: string;
@@ -8,6 +10,8 @@ export interface MapStop {
   note: string;
   zoom: number;
   place: MapPlace;
+  /** The stay's own page. The overview has none. */
+  to?: string;
 }
 
 /** Always present, so the map still works if the catalog fails to load. */
@@ -19,29 +23,19 @@ export const OVERVIEW_STOP: MapStop = {
   place: { name: "Vagamon" },
 };
 
-function toStop(d: Destination): MapStop {
-  return {
-    id: d.id,
-    label: d.name,
-    note: [d.categories[0], d.distanceLabel].filter(Boolean).join(" · "),
-    zoom: 14,
-    place: { name: d.name, area: d.location, latitude: d.latitude, longitude: d.longitude },
-  };
-}
+const toStop = (h: Hotel): MapStop => ({
+  id: h.id,
+  label: h.name,
+  note: [h.category, h.distanceFromCenterKm === null ? h.location : `${h.distanceFromCenterKm} km from town`]
+    .filter(Boolean)
+    .join(" · "),
+  zoom: 14,
+  place: { name: h.name, area: h.location, latitude: h.latitude, longitude: h.longitude },
+  to: `/stays/${h.id}`,
+});
 
-const distanceKm = (d: Destination) => {
-  const km = Number.parseFloat(d.distanceLabel ?? "");
-  return Number.isNaN(km) ? Number.POSITIVE_INFINITY : km;
-};
-
-/** The overview, then every place that can be pinned on a map, nearest first. */
+/** The overview, then every stay in the order the listing shows them. */
 export function useMapStops(): MapStop[] {
-  const { data } = useDestinations();
-  return [
-    OVERVIEW_STOP,
-    ...(data ?? [])
-      .filter(canPinOnMap)
-      .sort((a, b) => distanceKm(a) - distanceKm(b))
-      .map(toStop),
-  ];
+  const { data } = useHotels();
+  return useMemo(() => [OVERVIEW_STOP, ...(data ?? []).map(toStop)], [data]);
 }

@@ -3,7 +3,8 @@ import { Info } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { TaxiCard } from "../components/cards/Cards";
-import { EmptyState, ErrorState, SkeletonCard } from "../components/ui/Primitives";
+import { NothingListed } from "../components/ui/NothingListed";
+import { ErrorState, SkeletonCard } from "../components/ui/Primitives";
 import { PageBanner } from "../components/ui/Shared";
 import { useTaxis } from "../hooks/queries";
 import { photoUrl } from "../lib/photos";
@@ -54,7 +55,7 @@ export default function Taxi() {
         </div>
 
         <div className="mt-8">
-          {error ? (
+          {error && !data ? (
             <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
           ) : isLoading ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -63,7 +64,7 @@ export default function Taxi() {
               ))}
             </div>
           ) : results.length === 0 ? (
-            <EmptyState title="No operators for that vehicle" />
+            <NothingListed title={type ? "No operators for that vehicle" : "No taxis listed right now"} />
           ) : (
             <motion.div layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               <AnimatePresence mode="popLayout">

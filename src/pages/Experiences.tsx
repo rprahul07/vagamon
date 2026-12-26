@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useMemo, useState } from "react";
 
 import { ActivityCard } from "../components/cards/Cards";
-import { EmptyState, ErrorState, SkeletonCard } from "../components/ui/Primitives";
+import { NothingListed } from "../components/ui/NothingListed";
+import { ErrorState, SkeletonCard } from "../components/ui/Primitives";
 import { PageBanner } from "../components/ui/Shared";
 import { useActivities } from "../hooks/queries";
 import { photoUrl } from "../lib/photos";
@@ -26,12 +27,12 @@ export default function Experiences() {
         image={photoUrl("act-paraglide-over-the-meadows")}
         eyebrow="Experiences"
         title="Do something you'll talk about for years"
-        hint="Paragliding, guided treks, off-road safaris and coffee crawls — led by people from here."
+        hint="Every experience lists its price, how long it takes and where you meet."
       />
 
       <div className="container-page pt-10">
         <div className="flex flex-wrap gap-2">
-          {categories.map((c) => (
+          {categories.length > 1 && categories.map((c) => (
             <button
               key={c}
               type="button"
@@ -44,7 +45,7 @@ export default function Experiences() {
         </div>
 
         <div className="mt-8">
-          {error ? (
+          {error && !data ? (
             <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
           ) : isLoading ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -53,7 +54,7 @@ export default function Experiences() {
               ))}
             </div>
           ) : results.length === 0 ? (
-            <EmptyState title="Nothing in that category yet" />
+            <NothingListed title="No experiences listed right now" />
           ) : (
             <motion.div layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               <AnimatePresence mode="popLayout">

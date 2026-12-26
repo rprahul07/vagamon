@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { MapPin, Navigation } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { OVERVIEW_STOP, useMapStops } from "../../hooks/useMapStops";
 import { mapEmbedUrl, placeQuery } from "../../lib/maps";
@@ -9,8 +10,8 @@ import { NavigateLink } from "../ui/Shared";
 import { Contours } from "./Contours";
 
 /**
- * The landing page's map: a folded survey sheet with the catalog's places as a
- * trail. Nothing is drawn over the iframe itself, so Google's map, logo and
+ * The landing page's map: a folded survey sheet with the stays as a trail.
+ * Nothing is drawn over the iframe itself, so Google's map, logo and
  * terms stay fully visible. The selected stop lives in the page, so the hero's
  * route can open the map on a particular place.
  */
@@ -26,6 +27,15 @@ export function VagamonMap({ activeId, onSelect }: { activeId: string; onSelect:
   const active = stops.find((s) => s.id === activeId) ?? OVERVIEW_STOP;
   const query = placeQuery(active.place);
 
+  // The hero can open the map on a stay further down the list. This scrolls the
+  // list itself: scrollIntoView would move the whole page.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const item = list.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!list.current || !item) return;
+    list.current.scrollTo({ left: item.offsetLeft - 16, top: item.offsetTop - 64, behavior: "smooth" });
+  }, [active.id]);
+
   return (
     <section id="map" className="container-page pt-20">
       <Reveal>
@@ -37,56 +47,61 @@ export function VagamonMap({ activeId, onSelect }: { activeId: string; onSelect:
               <p className="eyebrow">Find your way</p>
               <h2 className="mt-1 font-serif text-3xl leading-tight text-ink sm:text-4xl">Vagamon, unfolded</h2>
               <p className="mt-2 max-w-md text-sm text-muted-fg">
-                Pick a stop on the trail and the map flies there. Nearest stops first.
+                Pick a stay on the trail and the map flies there.
               </p>
 
               {/* A swipeable row on phones, so the stops stay beside the map;
                   a walkable trail from the large breakpoint up. */}
-              <ol className="relative -mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:mx-0 lg:block lg:space-y-0.5 lg:overflow-visible lg:px-0 lg:pb-0 [&::-webkit-scrollbar]:hidden">
-                <span
-                  aria-hidden
-                  className="absolute bottom-6 left-[21px] top-6 hidden border-l-2 border-dashed border-tea/45 lg:block"
-                />
-                {stops.map((s, i) => {
-                  const isActive = s.id === active.id;
-                  return (
-                    <li key={s.id} className="shrink-0">
-                      <button
-                        type="button"
-                        aria-pressed={isActive}
-                        onClick={() => onSelect(s.id)}
-                        className={`relative flex w-full items-center gap-3 rounded-full border py-1.5 pl-1.5 pr-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest lg:rounded-2xl lg:border-transparent lg:py-2 lg:pl-2 ${
-                          isActive
-                            ? "border-forest bg-white lg:bg-white/70"
-                            : "border-tea/30 bg-white/50 hover:bg-white/70 lg:bg-transparent lg:hover:bg-white/40"
-                        }`}
-                      >
-                        <span className="relative grid h-7 w-7 shrink-0 place-items-center">
-                          <span className="absolute inset-0 rounded-full border-2 border-tea/50 bg-beige" />
-                          {isActive && (
-                            <motion.span
-                              layoutId="trail-pin"
-                              className="absolute inset-0 rounded-full bg-gold ring-4 ring-gold/30"
-                              transition={{ type: "spring", stiffness: 260, damping: 26 }}
-                            />
-                          )}
-                          <span
-                            className={`relative text-[11px] font-bold ${isActive ? "text-[#22190A]" : "text-forest"}`}
-                          >
-                            {i === 0 ? <MapPin className="h-3.5 w-3.5" /> : i}
+              <div
+                ref={list}
+                className="-mx-1 mt-6 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:mx-0 lg:max-h-[500px] lg:overflow-x-hidden lg:overflow-y-auto lg:px-0 lg:pb-0 lg:pr-2 lg:[scrollbar-width:thin] max-lg:[&::-webkit-scrollbar]:hidden"
+              >
+                <ol className="relative flex w-max gap-2 lg:block lg:w-auto lg:space-y-0.5">
+                  <span
+                    aria-hidden
+                    className="absolute bottom-6 left-[21px] top-6 hidden border-l-2 border-dashed border-tea/45 lg:block"
+                  />
+                  {stops.map((s, i) => {
+                    const isActive = s.id === active.id;
+                    return (
+                      <li key={s.id} className="shrink-0">
+                        <button
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => onSelect(s.id)}
+                          className={`relative flex w-full items-center gap-3 rounded-full border py-1.5 pl-1.5 pr-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest lg:rounded-2xl lg:border-transparent lg:py-2 lg:pl-2 ${
+                            isActive
+                              ? "border-forest bg-white lg:bg-white/70"
+                              : "border-tea/30 bg-white/50 hover:bg-white/70 lg:bg-transparent lg:hover:bg-white/40"
+                          }`}
+                        >
+                          <span className="relative grid h-7 w-7 shrink-0 place-items-center">
+                            <span className="absolute inset-0 rounded-full border-2 border-tea/50 bg-beige" />
+                            {isActive && (
+                              <motion.span
+                                layoutId="trail-pin"
+                                className="absolute inset-0 rounded-full bg-gold ring-4 ring-gold/30"
+                                transition={{ type: "spring", stiffness: 260, damping: 26 }}
+                              />
+                            )}
+                            <span
+                              className={`relative text-[11px] font-bold ${isActive ? "text-[#22190A]" : "text-forest"}`}
+                            >
+                              {i === 0 ? <MapPin className="h-3.5 w-3.5" /> : i}
+                            </span>
                           </span>
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block whitespace-nowrap text-sm font-semibold text-ink lg:whitespace-normal">
-                            {s.label}
+                          <span className="min-w-0">
+                            <span className="block whitespace-nowrap text-sm font-semibold text-ink lg:whitespace-normal">
+                              {s.label}
+                            </span>
+                            {s.note && <span className="hidden text-xs text-muted-fg lg:block">{s.note}</span>}
                           </span>
-                          {s.note && <span className="hidden text-xs text-muted-fg lg:block">{s.note}</span>}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
             </div>
 
             {/* The sheet unfolds from its centre crease as it scrolls in. The
@@ -161,7 +176,14 @@ export function VagamonMap({ activeId, onSelect }: { activeId: string; onSelect:
                   <p className="font-serif text-xl leading-tight text-ink">{active.label}</p>
                   {active.note && <p className="text-xs text-muted-fg">{active.note}</p>}
                 </div>
-                <NavigateLink {...active.place} className="btn-primary !px-4 !py-2" />
+                <div className="flex flex-wrap gap-2">
+                  <NavigateLink {...active.place} className="btn-ghost !px-4 !py-2" />
+                  {active.to && (
+                    <Link to={active.to} className="btn-primary !px-4 !py-2">
+                      View stay
+                    </Link>
+                  )}
+                </div>
               </div>
               </motion.div>
             </motion.div>

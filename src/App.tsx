@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 
 import { Footer } from "./components/layout/Footer";
 import { Header } from "./components/layout/Header";
@@ -20,6 +20,13 @@ const PlaceDetail = lazy(() => import("./pages/PlaceDetail"));
 const Trekking = lazy(() => import("./pages/Trekking"));
 const Taxi = lazy(() => import("./pages/Taxi"));
 const SignIn = lazy(() => import("./pages/SignIn"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const Contact = lazy(() => import("./pages/Contact"));
+const Pricing = lazy(() => import("./pages/Policies").then((m) => ({ default: m.Pricing })));
+const Refunds = lazy(() => import("./pages/Policies").then((m) => ({ default: m.Refunds })));
+const Shipping = lazy(() => import("./pages/Policies").then((m) => ({ default: m.Shipping })));
+const Terms = lazy(() => import("./pages/Policies").then((m) => ({ default: m.Terms })));
+const Privacy = lazy(() => import("./pages/Policies").then((m) => ({ default: m.Privacy })));
 const Trips = lazy(() => import("./pages/Trips"));
 const TripDetail = lazy(() => import("./pages/TripDetail"));
 const Messages = lazy(() => import("./pages/Messages"));
@@ -35,6 +42,19 @@ function ScrollToTop() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [pathname]);
+  return null;
+}
+
+/**
+ * A reset link can land on the home page instead, if Supabase doesn't have this
+ * site's reset page on its list of allowed addresses.
+ */
+function FinishPasswordReset() {
+  const { recovering } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (recovering) navigate("/reset-password", { replace: true });
+  }, [recovering, navigate]);
   return null;
 }
 
@@ -66,6 +86,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <ScrollToTop />
+      <FinishPasswordReset />
       <Header />
 
       <div className="flex-1">
@@ -82,6 +103,13 @@ export default function App() {
               <Route path="/trekking" element={<Page><Trekking /></Page>} />
               <Route path="/taxi" element={<Page><Taxi /></Page>} />
               <Route path="/signin" element={<Page><SignIn /></Page>} />
+              <Route path="/reset-password" element={<Page><ResetPassword /></Page>} />
+              <Route path="/contact" element={<Page><Contact /></Page>} />
+              <Route path="/pricing" element={<Page><Pricing /></Page>} />
+              <Route path="/refunds" element={<Page><Refunds /></Page>} />
+              <Route path="/shipping" element={<Page><Shipping /></Page>} />
+              <Route path="/terms" element={<Page><Terms /></Page>} />
+              <Route path="/privacy" element={<Page><Privacy /></Page>} />
 
               <Route path="/trips" element={<Protected><Page><Trips /></Page></Protected>} />
               <Route path="/trips/:id" element={<Protected><Page><TripDetail /></Page></Protected>} />

@@ -21,7 +21,7 @@ export default function Messages() {
       <p className="mt-2 text-sm text-muted-fg">Your booking conversations with hosts.</p>
 
       <div className="mt-8">
-        {error ? (
+        {error && !data ? (
           <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
         ) : isLoading ? (
           <Spinner label="Loading conversations…" />

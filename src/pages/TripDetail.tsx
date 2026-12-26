@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BedDouble,
@@ -13,24 +12,17 @@ import {
   PartyPopper,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { Badge, ErrorState, Spinner } from "../components/ui/Primitives";
-import { BackLink } from "../components/ui/Shared";
-import {
-  createPaymentOrder,
-  keys,
-  useBooking,
-  useCancelBooking,
-  useProfile,
-  verifyStayPayment,
-} from "../hooks/queries";
-import { useAuth } from "../hooks/useAuth";
-import { ApiError } from "../lib/api";
-import { bookingStatusLabel, inr, longDate, paymentWindow } from "../lib/format";
+import { BackLink, NavigateLink, TestModeNote } from "../components/ui/Shared";
+import { useBooking, useCancelBooking, useHotel } from "../hooks/queries";
+import { usePageTitle } from "../hooks/usePageTitle";
+import { PaymentUnconfirmed, usePay } from "../hooks/usePay";
+import { bookingStatusLabel, clockFromTime, inr, longDate, paymentWindow } from "../lib/format";
 import { imageFor } from "../lib/photos";
-import { openCheckout, PaymentDismissed, preloadCheckout } from "../lib/razorpay";
+import { PaymentDismissed } from "../lib/razorpay";
 import type { BookingDetail } from "../lib/types";
 
 export default function TripDetail() {
@@ -39,7 +31,7 @@ export default function TripDetail() {
   const { data, isLoading, error, refetch } = useBooking(id);
 
   if (isLoading) return <div className="pt-40"><Spinner label="Opening your trip…" /></div>;
-  if (error || !data)
+  if (!data)
     return (
       <div className="container-page pt-40">
         <ErrorState message={(error as Error)?.message ?? "Trip not found."} onRetry={() => refetch()} />
@@ -50,6 +42,7 @@ export default function TripDetail() {
 }
 
 function TripView({ booking: b, justRequested }: { booking: BookingDetail; justRequested: boolean }) {
+  usePageTitle(b.title);
   const isStay = b.type === "hotel";
   const label = bookingStatusLabel(b);
   const cancellable = b.status === "pending" || b.status === "confirmed";
@@ -76,47 +69,61 @@ function TripView({ booking: b, justRequested }: { booking: BookingDetail; justR
             <div>
               <p className="font-serif text-xl">Request sent to {b.title}</p>
               <p className="text-sm text-mist/75">
-                Nothing's been charged. You'll be notified the moment the host approves and assigns your room.
+                Nothing&apos;s been charged. Their answer will show here and in your notifications.
               </p>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_380px]">
-        <div className="min-w-0">
-          <div className="relative h-72 overflow-hidden rounded-3xl">
-            <img
-              src={imageFor(isStay ? "stay" : "activity", { id: b.id, coverImageUrl: b.imageUrl })}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-ink/80 to-transparent" />
-            <div className="absolute bottom-6 left-6 right-6 text-white">
-              <Badge tone={b.awaitingPayment ? "gold" : b.status === "confirmed" ? "success" : "neutral"}>{label}</Badge>
-              <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{b.title}</h1>
-              <p className="text-sm text-white/80">
-                {b.datesLabel} · {b.guests} {b.guests === 1 ? "guest" : "guests"} · {b.confirmationCode}
-              </p>
-            </div>
+      <div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_380px] lg:grid-rows-[auto_1fr]">
+        <div className="relative h-72 min-w-0 overflow-hidden rounded-3xl">
+          <img
+            src={imageFor({ id: b.id, coverImageUrl: b.imageUrl })}
+            alt=""
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/80 to-transparent" />
+          <div className="absolute bottom-6 left-6 right-6 text-white">
+            <Badge tone={b.awaitingPayment ? "gold" : b.status === "confirmed" ? "success" : "neutral"}>{label}</Badge>
+            <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{b.title}</h1>
+            <p className="text-sm text-white/80">
+              {b.datesLabel} · {b.guests} {b.guests === 1 ? "guest" : "guests"} · {b.confirmationCode}
+            </p>
           </div>
+        </div>
 
-          {isStay && <Timeline booking={b} />}
+        {/* On a phone this follows the photo, so paying is never far down the page. */}
+        <aside className="space-y-4 lg:sticky lg:top-28 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+          {b.awaitingPayment && <PayNow booking={b} />}
+          {isStay && <ContactHost booking={b} />}
+        </aside>
+
+        <div className="min-w-0 space-y-6">
+          {isStay && (b.status !== "cancelled" || b.rejectionReason) && <Timeline booking={b} />}
 
           {b.hostNote && (
-            <div className="mt-6 rounded-2xl border border-line bg-white p-5">
+            <div className="rounded-2xl border border-line bg-white p-5">
               <p className="text-[11px] uppercase tracking-wide text-muted-fg">A note from your host</p>
               <p className="mt-1 text-sm">{b.hostNote}</p>
             </div>
           )}
           {b.rejectionReason && (
-            <div className="mt-6 rounded-2xl bg-danger/10 p-5 text-sm text-danger">
+            <div className="rounded-2xl bg-danger/10 p-5 text-sm text-danger">
               <p className="font-semibold">The host couldn&apos;t take this booking.</p>
               <p className="mt-1">{b.rejectionReason} You were not charged.</p>
             </div>
           )}
+          {b.status === "cancelled" && !b.rejectionReason && (
+            <div className="rounded-2xl bg-danger/10 p-5 text-sm text-danger">
+              <p className="font-semibold">This booking was cancelled{b.cancelledAt && ` on ${longDate(b.cancelledAt)}`}.</p>
+              {b.cancellationReason && <p className="mt-1">{b.cancellationReason}</p>}
+            </div>
+          )}
 
-          <div className="surface mt-6 p-6">
+          {isStay && b.hotelId && <AboutTheStay booking={b} hotelId={b.hotelId} />}
+
+          <div className="surface p-6">
             <h2 className="font-serif text-xl">Price breakdown</h2>
             <ul className="mt-4 space-y-2 text-sm">
               {groupItems(b).map((i) => (
@@ -126,7 +133,7 @@ function TripView({ booking: b, justRequested }: { booking: BookingDetail; justR
                 </li>
               ))}
               <li className="flex justify-between gap-4">
-                <span className="text-muted-fg">Taxes & fees</span>
+                <span className="text-muted-fg">GST</span>
                 <span>{inr(b.taxAmount)}</span>
               </li>
               <li className="flex items-center justify-between border-t border-line pt-3">
@@ -135,13 +142,9 @@ function TripView({ booking: b, justRequested }: { booking: BookingDetail; justR
               </li>
             </ul>
           </div>
-        </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
-          {b.awaitingPayment && <PayNow booking={b} />}
-          {isStay && <ContactHost booking={b} />}
           {cancellable && <CancelButton booking={b} />}
-        </aside>
+        </div>
       </div>
     </div>
   );
@@ -173,8 +176,8 @@ function Timeline({ booking: b }: { booking: BookingDetail }) {
     { icon: CalendarCheck, title: "Request sent", body: longDate(b.createdAt), done: true },
     {
       icon: declined ? X : approved ? BedDouble : Hourglass,
-      title: declined ? "Declined by host" : approved ? `Approved${b.roomNumber ? ` · Room ${b.roomNumber}` : ""}` : "Waiting on the host",
-      body: declined ? "No charge was made" : approved ? "Your room is assigned" : "Usually within a few hours",
+      title: declined ? "Declined by host" : approved ? "Approved" : "Waiting on the host",
+      body: declined ? "No charge was made" : approved ? "Your room is held" : "They check the room is free",
       done: approved || declined,
       danger: declined,
     },
@@ -187,7 +190,7 @@ function Timeline({ booking: b }: { booking: BookingDetail }) {
   ];
 
   return (
-    <ol className="mt-8 grid gap-3 sm:grid-cols-3">
+    <ol className="grid gap-3 sm:grid-cols-3">
       {steps.map((s, i) => {
         const Icon = s.icon;
         return (
@@ -216,46 +219,86 @@ function Timeline({ booking: b }: { booking: BookingDetail }) {
   );
 }
 
+/** What the guest needs to know before paying, and again on the day. */
+function AboutTheStay({ booking: b, hotelId }: { booking: BookingDetail; hotelId: string }) {
+  const { data: stay } = useHotel(hotelId);
+  if (!stay) return null;
+  return (
+    <div className="surface p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-serif text-xl">Your stay</h2>
+        <Link to={`/stays/${stay.id}`} className="text-sm font-semibold text-forest underline-offset-4 hover:underline">
+          See the property
+        </Link>
+      </div>
+      <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-[11px] uppercase tracking-wide text-muted-fg">Check in</dt>
+          <dd className="font-semibold">
+            {longDate(b.checkIn)}, from {clockFromTime(stay.checkInTime)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[11px] uppercase tracking-wide text-muted-fg">Check out</dt>
+          <dd className="font-semibold">
+            {longDate(b.checkOut)}, by {clockFromTime(stay.checkOutTime)}
+          </dd>
+        </div>
+        {stay.cancellationPolicy && (
+          <div className="sm:col-span-2">
+            <dt className="text-[11px] uppercase tracking-wide text-muted-fg">Cancellation terms</dt>
+            <dd className="mt-1 whitespace-pre-line leading-relaxed text-ink/80">{stay.cancellationPolicy}</dd>
+          </div>
+        )}
+      </dl>
+      {b.status !== "cancelled" && (
+        <div className="mt-5">
+          <NavigateLink name={stay.name} area={stay.location} latitude={stay.latitude} longitude={stay.longitude} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Pays for an approved stay. The order is opened with the booking id so the
- * SERVER decides the amount from the booking row — a tampered client can't
- * pay less than the quote.
+ * Pays for an approved stay. Only the booking's id is sent, so the server
+ * decides the amount and a tampered client can't pay less than the quote.
  */
 function PayNow({ booking: b }: { booking: BookingDetail }) {
-  // Warm Razorpay up while the guest is still choosing.
-  useEffect(() => {
-    preloadCheckout().catch(() => undefined);
-  }, []);
-
-  const qc = useQueryClient();
-  const { email, session } = useAuth();
-  const profile = useProfile(!!session);
+  const startPayment = usePay();
   const [busy, setBusy] = useState(false);
+  // Paid, and waiting for the server to find out. Paying again would be wrong.
+  const [confirming, setConfirming] = useState(false);
   const [msg, setMsg] = useState<{ tone: "error" | "info"; text: string } | null>(null);
 
   async function pay() {
     setMsg(null);
     setBusy(true);
     try {
-      const order = await createPaymentOrder({ bookingId: b.id });
-      const result = await openCheckout(order, {
-        description: `${b.title} · ${b.confirmationCode}`,
-        name: profile.data?.displayName,
-        email: email ?? undefined,
-        phone: profile.data?.phone ?? undefined,
-      });
-      await verifyStayPayment(b.id, result);
-      await qc.invalidateQueries({ queryKey: keys.booking(b.id) });
-      await qc.invalidateQueries({ queryKey: keys.bookings });
+      await startPayment({ bookingId: b.id }, `${b.title} · ${b.confirmationCode}`);
     } catch (e) {
-      if (e instanceof PaymentDismissed) setMsg({ tone: "info", text: "Payment cancelled — nothing was charged." });
-      else if (e instanceof ApiError && e.code === "PAYMENT_NOT_CONFIGURED")
-        setMsg({ tone: "error", text: "Online payment isn't switched on for this server yet. Contact the host to settle." });
+      if (e instanceof PaymentUnconfirmed) setConfirming(true);
+      else if (e instanceof PaymentDismissed)
+        setMsg({ tone: "info", text: "You closed the payment window. If you did pay, this page updates by itself." });
       else setMsg({ tone: "error", text: (e as Error).message });
     } finally {
       setBusy(false);
     }
   }
+
+  if (confirming)
+    return (
+      <div role="status" className="flex items-start gap-3 rounded-3xl bg-forest p-6 text-mist shadow-lift">
+        <Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-gold" />
+        <div>
+          <p className="font-serif text-xl">Confirming your payment</p>
+          <p className="mt-1 text-sm text-mist/75">
+            Your payment went through, but we couldn&apos;t confirm it just now. Please don&apos;t pay again: this page
+            updates by itself within a few minutes.
+          </p>
+        </div>
+      </div>
+    );
 
   return (
     <motion.div
@@ -275,6 +318,9 @@ function PayNow({ booking: b }: { booking: BookingDetail }) {
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
         Pay {inr(b.totalAmount)}
       </button>
+      <div className="mt-3 empty:hidden">
+        <TestModeNote />
+      </div>
     </motion.div>
   );
 }
@@ -305,7 +351,11 @@ function ContactHost({ booking: b }: { booking: BookingDetail }) {
       </div>
       {!b.canCallHost && (
         <p className="mt-3 text-xs text-muted-fg">
-          {b.approvalStatus === "rejected" ? "This booking is no longer active." : "The phone number unlocks once the host approves. You can message now."}
+          {b.status === "cancelled"
+            ? "This booking is no longer active."
+            : b.status === "pending" && b.approvalStatus === "pending"
+              ? `The phone number unlocks once the host approves.${b.canMessageHost ? " You can message now." : ""}`
+              : "This property has no phone number listed here."}
         </p>
       )}
     </div>
@@ -318,19 +368,24 @@ function CancelButton({ booking: b }: { booking: BookingDetail }) {
 
   if (!confirming)
     return (
-      <button type="button" onClick={() => setConfirming(true)} className="btn w-full border border-danger/30 bg-white text-danger hover:bg-danger/5">
+      <button type="button" onClick={() => setConfirming(true)} className="btn w-full border border-danger/30 bg-white text-danger hover:bg-danger/5 sm:w-auto">
         {b.status === "pending" ? "Withdraw request" : "Cancel booking"}
       </button>
     );
 
   return (
-    <div className="rounded-2xl border border-danger/30 bg-white p-4">
+    <div className="max-w-md rounded-2xl border border-danger/30 bg-white p-4">
       <p className="text-sm font-semibold">
         {b.status === "pending" ? "Withdraw this request?" : "Cancel this booking?"}
       </p>
       <p className="mt-1 text-xs text-muted-fg">
-        {b.status === "pending" ? "Nothing has been charged." : "Refunds follow the property's cancellation policy."}
+        {b.status === "pending"
+          ? "Nothing has been charged."
+          : b.type === "hotel"
+            ? "Your refund follows the property's cancellation terms."
+            : "Refunds follow our cancellation terms."}
       </p>
+      {cancel.error && <p className="mt-2 text-xs text-danger">{cancel.error.message}</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setConfirming(false)} className="btn-ghost !px-3 !py-2">
           Keep it
@@ -338,7 +393,7 @@ function CancelButton({ booking: b }: { booking: BookingDetail }) {
         <button
           type="button"
           disabled={cancel.isPending}
-          onClick={() => cancel.mutate({ id: b.id, reason: "Cancelled from web" })}
+          onClick={() => cancel.mutate(b.id)}
           className="btn bg-danger !px-3 !py-2 text-white hover:bg-danger/90"
         >
           {cancel.isPending && <Loader2 className="h-4 w-4 animate-spin" />}

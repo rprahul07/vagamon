@@ -31,8 +31,7 @@ export class ApiError extends Error {
 type Query = Record<string, string | number | boolean | undefined | null>;
 
 function buildUrl(path: string, query?: Query): string {
-  // The base may be relative ("/api/v1" behind the Netlify proxy).
-  const url = new URL(config.apiBaseUrl + path, window.location.origin);
+  const url = new URL(config.apiBaseUrl + path);
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== "") {
       url.searchParams.set(key, String(value));
@@ -59,19 +58,32 @@ async function request<T>(
   path: string,
   options: { query?: Query; body?: unknown; headers?: Record<string, string> } = {},
 ): Promise<Envelope<T>> {
-  const res = await fetch(buildUrl(path, options.query), {
-    method,
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(await authHeaders()),
-      ...options.headers,
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  const headers = {
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(await authHeaders()),
+    ...options.headers,
+  };
+  let res: Response;
+  let text: string;
+  try {
+    res = await fetch(buildUrl(path, options.query), {
+      method,
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+    text = await res.text();
+  } catch {
+    throw new ApiError("NETWORK", "We couldn't reach the server. Check your connection and try again.", 0);
+  }
 
   // A 204 or an empty body is still a success; don't blow up parsing it.
-  const text = await res.text();
-  const json = text ? (JSON.parse(text) as Envelope<T>) : ({ success: res.ok, data: undefined as T });
+  let json: Envelope<T>;
+  try {
+    json = text ? (JSON.parse(text) as Envelope<T>) : { success: res.ok, data: undefined as T };
+  } catch {
+    // Not from the API itself, e.g. the web server's own error page.
+    throw new ApiError("UNKNOWN", "The server had a problem. Please try again in a minute.", res.status);
+  }
 
   if (!res.ok || json.success === false) {
     throw new ApiError(

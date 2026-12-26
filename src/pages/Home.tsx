@@ -3,11 +3,10 @@ import {
   BadgeCheck,
   CalendarCheck,
   CreditCard,
-  Footprints,
+  IndianRupee,
   MessageSquare,
   Quote,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -17,17 +16,16 @@ import { GeoWatch } from "../components/home/GeoWatch";
 import { Hero } from "../components/home/Hero";
 import { VagamonMap } from "../components/home/VagamonMap";
 import { Reveal, RevealGroup, RevealItem } from "../components/ui/Reveal";
-import { SectionHead, SkeletonCard } from "../components/ui/Primitives";
-import { useActivities, useDestinations, useFeaturedHotels, useTaxis } from "../hooks/queries";
+import { ErrorState, SectionHead, SkeletonCard } from "../components/ui/Primitives";
+import { useFeaturedHotels } from "../hooks/queries";
+import { useExplore } from "../hooks/useExploreLinks";
 import { OVERVIEW_STOP } from "../hooks/useMapStops";
 import { photoUrl } from "../lib/photos";
 
 export default function Home() {
   const stays = useFeaturedHotels();
-  const activities = useActivities();
-  const viewpoints = useDestinations("viewpoint");
-  const treks = useActivities("trekking");
-  const taxis = useTaxis();
+  const { activities, places, treks, taxis } = useExplore();
+  const viewpoints = places.filter((p) => p.categories.some((c) => /viewpoint/i.test(c)));
   const [mapStopId, setMapStopId] = useState(OVERVIEW_STOP.id);
 
   function openMap(stopId?: string) {
@@ -47,7 +45,7 @@ export default function Home() {
           <SectionHead
             eyebrow="Where to sleep"
             title="Stays worth the drive up"
-            hint="Homestays, treehouses and estate villas — each one hosted by someone who lives here."
+            hint="Resorts, villas and homestays across the hills, with their own photos and prices."
             action={
               <Link to="/stays" className="btn-ghost">
                 All stays
@@ -56,6 +54,7 @@ export default function Home() {
           />
         </Reveal>
 
+        {stays.error && <ErrorState message={stays.error.message} onRetry={() => stays.refetch()} />}
         <RevealGroup className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {stays.isLoading &&
             Array.from({ length: 3 }).map((_, i) => (
@@ -74,121 +73,122 @@ export default function Home() {
       <HowItWorks />
 
       {/* ----------------------------------------------------- experiences */}
-      <section className="container-page pt-20">
-        <Reveal>
-          <SectionHead
-            eyebrow="Things to do"
-            title="Experiences led by locals"
-            hint="Paragliding over the meadows, silent walks in the pines, coffee crawls through the estates."
-            action={
-              <Link to="/experiences" className="btn-ghost">
-                All experiences
-              </Link>
-            }
-          />
-        </Reveal>
-        {/* A mosaic, not a grid: one lead experience spanning two rows and
-            four around it — five items fill it exactly, fewer still read well. */}
-        <RevealGroup className="grid auto-rows-[minmax(240px,1fr)] gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {activities.isLoading &&
-            Array.from({ length: 3 }).map((_, i) => (
-              <RevealItem key={i}>
-                <SkeletonCard />
+      {activities.length > 0 && (
+        <section className="container-page pt-20">
+          <Reveal>
+            <SectionHead
+              eyebrow="Things to do"
+              title="Experiences in the hills"
+              hint="Pick a session, pay online, and your place is booked."
+              action={
+                <Link to="/experiences" className="btn-ghost">
+                  All experiences
+                </Link>
+              }
+            />
+          </Reveal>
+          {/* A mosaic, not a grid: one lead experience spanning two rows and
+              four around it — five items fill it exactly, fewer still read well. */}
+          <RevealGroup className="grid auto-rows-[minmax(240px,1fr)] gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {activities.slice(0, 5).map((a, i) => (
+              <RevealItem key={a.id} className={i === 0 ? "h-full sm:col-span-2 lg:row-span-2" : "h-full"}>
+                <BentoTile activity={a} lead={i === 0} />
               </RevealItem>
             ))}
-          {activities.data?.slice(0, 5).map((a, i) => (
-            <RevealItem key={a.id} className={i === 0 ? "h-full sm:col-span-2 lg:row-span-2" : "h-full"}>
-              <BentoTile activity={a} lead={i === 0} />
-            </RevealItem>
-          ))}
-        </RevealGroup>
-      </section>
+          </RevealGroup>
+        </section>
+      )}
 
       <ParallaxQuote />
 
       {/* ------------------------------------------------------ viewpoints */}
-      <section className="container-page pt-4">
-        <Reveal>
-          <SectionHead
-            eyebrow="Worth the climb"
-            title="Viewpoints above the cloud line"
-            action={
-              <Link to="/places" className="btn-ghost">
-                All places
-              </Link>
-            }
-          />
-        </Reveal>
-        <RevealGroup className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {viewpoints.data?.slice(0, 3).map((p) => (
-            <RevealItem key={p.id} className="h-full">
-              <PlaceCard place={p} />
-            </RevealItem>
-          ))}
-        </RevealGroup>
-      </section>
+      {viewpoints.length > 0 && (
+        <section className="container-page pt-4">
+          <Reveal>
+            <SectionHead
+              eyebrow="Worth the climb"
+              title="Viewpoints above the cloud line"
+              action={
+                <Link to="/places" className="btn-ghost">
+                  All places
+                </Link>
+              }
+            />
+          </Reveal>
+          <RevealGroup className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {viewpoints.slice(0, 3).map((p) => (
+              <RevealItem key={p.id} className="h-full">
+                <PlaceCard place={p} />
+              </RevealItem>
+            ))}
+          </RevealGroup>
+        </section>
+      )}
 
       <VagamonMap activeId={mapStopId} onSelect={setMapStopId} />
       <GeoWatch />
 
       {/* -------------------------------------------------------- trekking */}
-      <section className="container-page pt-20">
-        <Reveal>
-          <SectionHead
-            eyebrow="On foot"
-            title="Treks, with a guide who knows the weather"
-            hint="Every trek lists where you meet, how long it takes and what it costs per person."
-            action={
-              <Link to="/trekking" className="btn-ghost">
-                All treks
-              </Link>
-            }
-          />
-        </Reveal>
-        <RevealGroup className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {treks.data?.slice(0, 5).map((t) => (
-            <RevealItem key={t.id} className="h-full">
-              <TrekCard trek={t} />
-            </RevealItem>
-          ))}
-          {/* Close an uneven row with a way onward instead of a blank cell. */}
-          {treks.data && Math.min(treks.data.length, 5) % 3 !== 0 && (
-            <RevealItem className="h-full">
-              <MoreTile
-                to="/trekking"
-                title="Every trail, mapped"
-                hint="Guided treks and self-led trails — meeting points, timings and what each costs."
-                image={photoUrl("place-kurisumala")}
-              />
-            </RevealItem>
-          )}
-        </RevealGroup>
-      </section>
+      {treks.length > 0 && (
+        <section className="container-page pt-20">
+          <Reveal>
+            <SectionHead
+              eyebrow="On foot"
+              title="Guided treks"
+              hint="Every trek lists where you meet, how long it takes and what it costs per person."
+              action={
+                <Link to="/trekking" className="btn-ghost">
+                  All treks
+                </Link>
+              }
+            />
+          </Reveal>
+          <RevealGroup className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {treks.slice(0, 5).map((t) => (
+              <RevealItem key={t.id} className="h-full">
+                <TrekCard trek={t} />
+              </RevealItem>
+            ))}
+            {/* Close an uneven row with a way onward instead of a blank cell. */}
+            {Math.min(treks.length, 5) % 3 !== 0 && (
+              <RevealItem className="h-full">
+                <MoreTile
+                  to="/trekking"
+                  title="Every trail"
+                  hint="Guided treks and self-led trails: meeting points, timings and what each costs."
+                  image={photoUrl("place-kurisumala")}
+                />
+              </RevealItem>
+            )}
+          </RevealGroup>
+        </section>
+      )}
 
       {/* ------------------------------------------------------------ taxi */}
-      <section className="container-page pt-20">
-        <Reveal>
-          <SectionHead
-            eyebrow="Getting around"
-            title="Taxis, jeeps and airport runs"
-            hint="Indicative fares from the local stands. Call to book — hill taxis are arranged by phone."
-            action={
-              <Link to="/taxi" className="btn-ghost">
-                All operators
-              </Link>
-            }
-          />
-        </Reveal>
-        <RevealGroup className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {taxis.data?.slice(0, 3).map((t) => (
-            <RevealItem key={t.id} className="h-full">
-              <TaxiCard taxi={t} />
-            </RevealItem>
-          ))}
-        </RevealGroup>
-      </section>
+      {taxis.length > 0 && (
+        <section className="container-page pt-20">
+          <Reveal>
+            <SectionHead
+              eyebrow="Getting around"
+              title="Taxis, jeeps and airport runs"
+              hint="Indicative fares from the local stands. Call to book: hill taxis are arranged by phone."
+              action={
+                <Link to="/taxi" className="btn-ghost">
+                  All operators
+                </Link>
+              }
+            />
+          </Reveal>
+          <RevealGroup className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {taxis.slice(0, 3).map((t) => (
+              <RevealItem key={t.id} className="h-full">
+                <TaxiCard taxi={t} />
+              </RevealItem>
+            ))}
+          </RevealGroup>
+        </section>
+      )}
 
-      <Testimonials />
       <ClosingCta />
     </>
   );
@@ -198,10 +198,10 @@ export default function Home() {
 
 function TrustStrip() {
   const items = [
-    { icon: <ShieldCheck className="h-5 w-5" />, label: "Host-approved", hint: "A real person confirms every stay" },
-    { icon: <CreditCard className="h-5 w-5" />, label: "Pay after approval", hint: "Nothing charged until you're in" },
-    { icon: <MessageSquare className="h-5 w-5" />, label: "Talk to your host", hint: "In-app chat on every booking" },
-    { icon: <BadgeCheck className="h-5 w-5" />, label: "Local guides", hint: "Verified operators across Vagamon" },
+    { icon: <IndianRupee className="h-5 w-5" />, label: "The full price first", hint: "GST shown before you send a request" },
+    { icon: <ShieldCheck className="h-5 w-5" />, label: "Host-approved", hint: "The property confirms every request" },
+    { icon: <CreditCard className="h-5 w-5" />, label: "Pay after approval", hint: "Nothing is charged before that" },
+    { icon: <MessageSquare className="h-5 w-5" />, label: "Ask before you pay", hint: "Message the property from your trip" },
   ];
   return (
     <section className="container-page -mt-14 relative z-10">
@@ -227,8 +227,8 @@ function TrustStrip() {
 /**
  * The booking model, stated plainly.
  *
- * This platform is request-first — the host approves and assigns a room before
- * any money moves — which is unusual enough that hiding it would cause
+ * This platform is request-first — the host approves before any money moves —
+ * which is unusual enough that hiding it would cause
  * "why haven't I been charged?" support tickets.
  */
 function HowItWorks() {
@@ -236,17 +236,17 @@ function HowItWorks() {
     {
       icon: <CalendarCheck className="h-5 w-5" />,
       title: "Send a request",
-      body: "Pick your dates and room. Nothing is charged — the host sees it straight away.",
+      body: "Pick your dates and room. You see the full price, and nothing is charged.",
     },
     {
-      icon: <Sparkles className="h-5 w-5" />,
-      title: "The host approves",
-      body: "They confirm availability and assign you an actual room number.",
+      icon: <BadgeCheck className="h-5 w-5" />,
+      title: "The property approves",
+      body: "They check the room is free for your dates and hold it for you.",
     },
     {
       icon: <CreditCard className="h-5 w-5" />,
       title: "Pay to confirm",
-      body: "You get a payment link with a deadline. Pay, and the ticket is yours.",
+      body: "Pay online before the deadline shown on your trip, and the stay is yours.",
     },
   ];
 
@@ -326,48 +326,6 @@ function ParallaxQuote() {
   );
 }
 
-function Testimonials() {
-  const quotes = [
-    {
-      name: "Ananya I.",
-      trip: "Misthaven Treehouse · 2 nights",
-      body: "The host messaged before we arrived to say the mist would roll in by 5. It did. Best evening of the trip.",
-    },
-    {
-      name: "Rahul M.",
-      trip: "Sunrise trek to Kolahalamedu",
-      body: "Booked at 9pm, approved by 9:20, paid and done. The guide met us exactly where the app said.",
-    },
-    {
-      name: "Devika S.",
-      trip: "Cloudsong Villa · private pool",
-      body: "Being told up front it was a private pool and not a shared one is the reason I booked here.",
-    },
-  ];
-
-  return (
-    <section className="container-page pt-24">
-      <Reveal>
-        <SectionHead eyebrow="From travellers" title="Quietly, people keep coming back" />
-      </Reveal>
-      <RevealGroup className="grid gap-6 md:grid-cols-3">
-        {quotes.map((q) => (
-          <RevealItem key={q.name} className="h-full">
-            <figure className="surface flex h-full flex-col p-7 shadow-soft">
-              <Quote className="h-6 w-6 text-gold" />
-              <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-ink/85">{q.body}</blockquote>
-              <figcaption className="mt-6 border-t border-line pt-4">
-                <p className="text-sm font-semibold">{q.name}</p>
-                <p className="text-xs text-muted-fg">{q.trip}</p>
-              </figcaption>
-            </figure>
-          </RevealItem>
-        ))}
-      </RevealGroup>
-    </section>
-  );
-}
-
 function ClosingCta() {
   return (
     <section className="container-page pt-24">
@@ -384,15 +342,9 @@ function ClosingCta() {
             <h2 className="max-w-2xl font-serif text-[clamp(1.9rem,4vw,3rem)] leading-tight text-white text-balance">
               Your next quiet weekend starts with one request.
             </h2>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link to="/stays" className="btn-gold">
-                Find a stay
-              </Link>
-              <Link to="/trekking" className="btn-ghost !border-white/30 !bg-white/10 !text-white hover:!bg-white/20">
-                <Footprints className="h-4 w-4" />
-                Browse treks
-              </Link>
-            </div>
+            <Link to="/stays" className="btn-gold mt-8">
+              Find a stay
+            </Link>
           </div>
         </div>
       </Reveal>

@@ -1,9 +1,9 @@
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, CalendarDays, MapPin, Search, Users } from "lucide-react";
+import { CalendarDays, MapPin, Search, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { addDays, isoDate } from "../../lib/format";
+import { addDays, isoDate, MAX_DAYS_AHEAD, MAX_NIGHTS, nightsBetween } from "../../lib/format";
 import { photoUrl } from "../../lib/photos";
 import { GeoTicker } from "./GeoTicker";
 import { HeroRoute } from "./HeroRoute";
@@ -36,9 +36,13 @@ export function Hero({ onOpenMap }: { onOpenMap: (stopId?: string) => void }) {
     // its content rather than pushing the top of it off the screen.
     <section ref={ref} className="relative flex min-h-[max(100svh,640px)] w-full flex-col overflow-hidden">
       <motion.div className="absolute inset-0" style={reduce ? undefined : { y: imageY }}>
+        {/* Tall screens crop the photo's sides, so they need far fewer pixels.
+            index.html preloads the same two files. */}
         <img
           src={photoUrl("hero-hills")}
-          alt="Tea-covered hills above Vagamon at first light"
+          srcSet={`${photoUrl("hero-hills-small")} 900w, ${photoUrl("hero-hills")} 1600w`}
+          sizes="(max-aspect-ratio: 3/4) 78vh, 100vw"
+          alt="Tea-covered hills at first light"
           className="h-[115%] w-full object-cover"
           fetchPriority="high"
         />
@@ -101,8 +105,8 @@ export function Hero({ onOpenMap }: { onOpenMap: (stopId?: string) => void }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         >
-          Handpicked stays, guided treks and the quiet corners of Vagamon — with a real host on the
-          other end of every booking.
+          Handpicked resorts, villas and homestays across Vagamon. Send a request, and pay only once the
+          property says yes.
         </motion.p>
 
         <motion.div
@@ -182,7 +186,7 @@ function SearchBar() {
         <input
           value={where}
           onChange={(e) => setWhere(e.target.value)}
-          placeholder="Vagamon, Pine Valley…"
+          placeholder="Kurisumala, Chottupara…"
           className="w-full bg-transparent text-sm font-medium outline-none placeholder:text-muted-fg"
         />
       </Field>
@@ -192,12 +196,16 @@ function SearchBar() {
           type="date"
           value={checkIn}
           min={isoDate(today)}
+          max={isoDate(addDays(today, MAX_DAYS_AHEAD))}
           onClick={openPicker}
           onChange={(e) => {
-            setCheckIn(e.target.value);
-            // Keep the range valid: a check-out on or before check-in is
-            // rejected by the API, so fix it here rather than at submit.
-            if (e.target.value >= checkOut) setCheckOut(isoDate(addDays(new Date(e.target.value), 2)));
+            const next = e.target.value;
+            setCheckIn(next);
+            // Keep the range valid: the API rejects a check-out on or before
+            // check-in, or too long a stay, so fix it here, not at submit.
+            if (next && (next >= checkOut || nightsBetween(next, checkOut) > MAX_NIGHTS)) {
+              setCheckOut(isoDate(addDays(new Date(next), 2)));
+            }
           }}
           className="w-full bg-transparent text-sm font-medium outline-none"
         />
@@ -207,7 +215,8 @@ function SearchBar() {
         <input
           type="date"
           value={checkOut}
-          min={isoDate(addDays(new Date(checkIn), 1))}
+          min={checkIn && isoDate(addDays(new Date(checkIn), 1))}
+          max={checkIn && isoDate(addDays(new Date(checkIn), MAX_NIGHTS))}
           onClick={openPicker}
           onChange={(e) => setCheckOut(e.target.value)}
           className="w-full bg-transparent text-sm font-medium outline-none"
@@ -271,15 +280,5 @@ function Field({
         {children}
       </span>
     </label>
-  );
-}
-
-/** Small CTA arrow reused by the hero's sibling sections. */
-export function ArrowCta({ label, onClick }: { label: string; onClick?: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="group inline-flex items-center gap-2 text-sm font-semibold text-forest">
-      {label}
-      <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-    </button>
   );
 }

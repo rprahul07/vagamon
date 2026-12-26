@@ -58,7 +58,7 @@ export default function Notifications() {
       </div>
 
       <div className="mt-8">
-        {error ? (
+        {error && !data ? (
           <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
         ) : isLoading ? (
           <Spinner />

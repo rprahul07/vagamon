@@ -1,10 +1,10 @@
 import { Footprints, Mountain } from "lucide-react";
 
 import { PlaceCard, TrekCard } from "../components/cards/Cards";
-import { EmptyState, SkeletonCard } from "../components/ui/Primitives";
+import { NothingListed } from "../components/ui/NothingListed";
 import { Reveal, RevealGroup, RevealItem } from "../components/ui/Reveal";
 import { PageBanner } from "../components/ui/Shared";
-import { useActivities, useDestinations } from "../hooks/queries";
+import { useExplore } from "../hooks/useExploreLinks";
 import { photoUrl } from "../lib/photos";
 
 /**
@@ -13,8 +13,7 @@ import { photoUrl } from "../lib/photos";
  * walk on your own.
  */
 export default function Trekking() {
-  const guided = useActivities("trekking");
-  const trails = useDestinations("trek");
+  const { treks, trails } = useExplore();
 
   return (
     <>
@@ -22,58 +21,60 @@ export default function Trekking() {
         image={photoUrl("act-sunrise-trek-kolahalamedu")}
         eyebrow="Trekking"
         title="Walk above the clouds"
-        hint="Guided sunrise treks with a meeting point and a price, or self-guided trails to wander on your own."
+        hint="Guided treks with a meeting point and a price, and trails to walk on your own."
       />
 
-      <section className="container-page pt-12">
-        <Reveal>
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-forest text-mist">
-              <Footprints className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-serif text-2xl">Guided treks</h2>
-              <p className="text-sm text-muted-fg">Led by local guides · price per person</p>
+      {treks.length + trails.length === 0 && (
+        <div className="container-page pt-12">
+          <NothingListed title="No treks listed right now" />
+        </div>
+      )}
+
+      {treks.length > 0 && (
+        <section className="container-page pt-12">
+          <Reveal>
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-forest text-mist">
+                <Footprints className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="font-serif text-2xl">Guided treks</h2>
+                <p className="text-sm text-muted-fg">Led by local guides · price per person</p>
+              </div>
             </div>
-          </div>
-        </Reveal>
-        <RevealGroup className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {guided.isLoading &&
-            Array.from({ length: 3 }).map((_, i) => (
-              <RevealItem key={i}>
-                <SkeletonCard />
+          </Reveal>
+          <RevealGroup className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {treks.map((t) => (
+              <RevealItem key={t.id} className="h-full">
+                <TrekCard trek={t} />
               </RevealItem>
             ))}
-          {guided.data?.map((t) => (
-            <RevealItem key={t.id} className="h-full">
-              <TrekCard trek={t} />
-            </RevealItem>
-          ))}
-        </RevealGroup>
-        {guided.data?.length === 0 && <EmptyState title="No guided treks right now" />}
-      </section>
+          </RevealGroup>
+        </section>
+      )}
 
-      <section className="container-page pt-16">
-        <Reveal>
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-beige text-forest">
-              <Mountain className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-serif text-2xl">Trek trails</h2>
-              <p className="text-sm text-muted-fg">Self-guided routes to walk at your own pace</p>
+      {trails.length > 0 && (
+        <section className="container-page pt-16">
+          <Reveal>
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-beige text-forest">
+                <Mountain className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="font-serif text-2xl">Trek trails</h2>
+                <p className="text-sm text-muted-fg">Self-guided routes to walk at your own pace</p>
+              </div>
             </div>
-          </div>
-        </Reveal>
-        <RevealGroup className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {trails.data?.map((p) => (
-            <RevealItem key={p.id} className="h-full">
-              <PlaceCard place={p} />
-            </RevealItem>
-          ))}
-        </RevealGroup>
-        {trails.data?.length === 0 && <EmptyState title="No trails listed yet" />}
-      </section>
+          </Reveal>
+          <RevealGroup className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {trails.map((p) => (
+              <RevealItem key={p.id} className="h-full">
+                <PlaceCard place={p} />
+              </RevealItem>
+            ))}
+          </RevealGroup>
+        </section>
+      )}
     </>
   );
 }

@@ -5,8 +5,9 @@ import { Link } from "react-router-dom";
 
 import { Badge, EmptyState, ErrorState, SkeletonCard } from "../components/ui/Primitives";
 import { useBookings } from "../hooks/queries";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { bookingStatusLabel, inr, paymentWindow } from "../lib/format";
-import { imageFor } from "../lib/photos";
+import { imageFor, smallPhoto } from "../lib/photos";
 import type { Booking, BookingCategory } from "../lib/types";
 
 const TABS: { id: BookingCategory; label: string }[] = [
@@ -16,6 +17,7 @@ const TABS: { id: BookingCategory; label: string }[] = [
 ];
 
 export default function Trips() {
+  usePageTitle("My trips");
   const { data, isLoading, error, refetch } = useBookings();
   const [tab, setTab] = useState<BookingCategory>("upcoming");
 
@@ -64,7 +66,7 @@ export default function Trips() {
       </div>
 
       <div className="mt-8">
-        {error ? (
+        {error && !data ? (
           <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
         ) : isLoading ? (
           <div className="grid gap-6 md:grid-cols-2">
@@ -109,7 +111,7 @@ function TripCard({ booking: b }: { booking: Booking }) {
     <Link to={`/trips/${b.id}`} className="surface group flex overflow-hidden shadow-soft transition-shadow duration-500 hover:shadow-lift">
       <div className="relative w-36 shrink-0 overflow-hidden sm:w-44">
         <img
-          src={imageFor(b.type === "hotel" ? "stay" : "activity", { id: b.id, coverImageUrl: b.imageUrl })}
+          src={smallPhoto(imageFor({ id: b.id, coverImageUrl: b.imageUrl }))}
           alt=""
           className="zoom-img"
         />
@@ -124,7 +126,6 @@ function TripCard({ booking: b }: { booking: Booking }) {
           {b.location}
         </p>
         <p className="mt-2 text-sm">{b.datesLabel}</p>
-        {b.roomNumber && <p className="text-xs text-muted-fg">Room {b.roomNumber}</p>}
         <div className="mt-auto flex items-end justify-between pt-3">
           <span className="font-serif text-xl">{inr(b.totalAmount)}</span>
           {b.awaitingPayment && (

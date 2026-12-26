@@ -1,34 +1,30 @@
 import { motion } from "framer-motion";
 import { Check, Clock, Loader2, MapPin, Minus, Plus, ShieldAlert, Users, X, Zap } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { Badge, ErrorState, Rating, Spinner } from "../components/ui/Primitives";
 import { Reveal } from "../components/ui/Reveal";
-import { BackLink, FavoriteButton, NavigateLink, PausedNotice } from "../components/ui/Shared";
-import {
-  createPaymentOrder,
-  useActivity,
-  useCreateBooking,
-  useProfile,
-  useSiteSettings,
-  verifyActivityPayment,
-} from "../hooks/queries";
+import { BackLink, FavoriteButton, NavigateLink, PausedNotice, TestModeNote } from "../components/ui/Shared";
+import { useActivity, useSiteSettings } from "../hooks/queries";
 import { useAuth } from "../hooks/useAuth";
+import { usePageTitle } from "../hooks/usePageTitle";
+import { PaymentUnconfirmed, usePay } from "../hooks/usePay";
 import { ApiError } from "../lib/api";
 import { clockFromTime, inr, longDate } from "../lib/format";
 import { imageFor } from "../lib/photos";
-import { openCheckout, PaymentDismissed, preloadCheckout } from "../lib/razorpay";
-import type { ActivityDetail, CreateBookingBody } from "../lib/types";
+import { PaymentDismissed } from "../lib/razorpay";
+import type { ActivityDetail } from "../lib/types";
 
-const TAX_RATE = 0.11;
+/** Shown here before paying. The server works out the amount it charges. */
+const GST_RATE = 0.18;
 
 export default function ExperienceDetail() {
   const { id = "" } = useParams();
   const { data, isLoading, error, refetch } = useActivity(id);
 
   if (isLoading) return <div className="pt-40"><Spinner label="Opening the experience…" /></div>;
-  if (error || !data)
+  if (!data)
     return (
       <div className="container-page pt-40">
         <ErrorState message={(error as Error)?.message ?? "Not found."} onRetry={() => refetch()} />
@@ -38,6 +34,7 @@ export default function ExperienceDetail() {
 }
 
 function ExperienceView({ activity }: { activity: ActivityDetail }) {
+  usePageTitle(activity.name);
   const openSlots = activity.slots.filter((s) => s.spotsLeft > 0 && s.status === "open");
   const [slotId, setSlotId] = useState(openSlots[0]?.id ?? "");
   const slot = openSlots.find((s) => s.id === slotId);
@@ -53,7 +50,7 @@ function ExperienceView({ activity }: { activity: ActivityDetail }) {
     <>
       <section className="relative h-[62vh] min-h-[440px] overflow-hidden">
         <motion.img
-          src={imageFor("activity", activity)}
+          src={imageFor(activity)}
           alt={activity.name}
           className="absolute inset-0 h-full w-full object-cover"
           initial={{ scale: 1.14 }}
@@ -100,7 +97,7 @@ function ExperienceView({ activity }: { activity: ActivityDetail }) {
         <div className="min-w-0">
           {activity.description && (
             <Reveal>
-              <p className="text-[15px] leading-relaxed text-ink/80">{activity.description}</p>
+              <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink/80">{activity.description}</p>
             </Reveal>
           )}
 
@@ -151,7 +148,7 @@ function ExperienceView({ activity }: { activity: ActivityDetail }) {
             <h2 className="mt-12 font-serif text-2xl">Pick a session</h2>
           </Reveal>
           {byDate.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-fg">Nothing available just yet — check back soon.</p>
+            <p className="mt-3 text-sm text-muted-fg">No sessions are open right now.</p>
           ) : (
             <div className="mt-5 space-y-5">
               {byDate.map(([date, slots]) => (
@@ -189,9 +186,8 @@ function ExperienceView({ activity }: { activity: ActivityDetail }) {
 }
 
 /**
- * Activities are pay-then-book: no booking exists until payment verifies, and
- * the API creates it in the same step. If the server has no Razorpay keys
- * (a dev setup), it falls back to a direct booking — the app does the same.
+ * Activities are pay-then-book: no booking exists until the payment is
+ * confirmed, and the API creates it in the same step.
  */
 function BookPanel({
   activity,
@@ -204,26 +200,21 @@ function BookPanel({
   spotsLeft: number;
   slotLabel: string | null;
 }) {
-  // Warm Razorpay up while the guest is still choosing.
-  useEffect(() => {
-    preloadCheckout().catch(() => undefined);
-  }, []);
-
-  const { session, email } = useAuth();
-  const profile = useProfile(!!session);
+  const { session } = useAuth();
+  const pay = usePay();
   const navigate = useNavigate();
   const location = useLocation();
-  const createBooking = useCreateBooking();
   const pause = useSiteSettings().data?.bookings;
   const paused = !!pause?.paused;
 
-  const [people, setPeople] = useState(2);
+  const [wanted, setPeople] = useState(2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const max = Math.max(1, Math.min(spotsLeft || 1, activity.maxParticipantsPerSlot));
+  const people = Math.min(wanted, max);
   const subtotal = activity.price * people;
-  const tax = Math.round(subtotal * TAX_RATE);
+  const tax = Math.round(subtotal * GST_RATE);
   const total = subtotal + tax;
 
   async function book() {
@@ -236,29 +227,18 @@ function BookPanel({
       setError("Pick a session first.");
       return;
     }
-    const body: CreateBookingBody = { type: "activity", activityId: activity.id, slotId, participants: people };
     setBusy(true);
     try {
-      let booking;
-      try {
-        const order = await createPaymentOrder({ amountRupees: total });
-        const paid = await openCheckout(order, {
-          description: activity.name,
-          name: profile.data?.displayName,
-          email: email ?? undefined,
-          phone: profile.data?.phone ?? undefined,
-        });
-        booking = await verifyActivityPayment(body, paid);
-      } catch (e) {
-        if (e instanceof ApiError && e.code === "PAYMENT_NOT_CONFIGURED") {
-          booking = await createBooking.mutateAsync(body);
-        } else {
-          throw e;
-        }
-      }
+      const booking = await pay(
+        { booking: { type: "activity", activityId: activity.id, slotId, participants: people } },
+        activity.name,
+      );
       navigate(`/trips/${booking.id}`);
     } catch (e) {
-      if (e instanceof PaymentDismissed) setError("Payment cancelled — nothing was charged.");
+      if (e instanceof PaymentDismissed)
+        setError("You closed the payment window. If you did pay, the booking will show in My trips by itself.");
+      else if (e instanceof PaymentUnconfirmed)
+        setError("Your payment went through, but we couldn't confirm it just now. Please don't pay again: the booking will show in My trips within a few minutes.");
       else if (e instanceof ApiError && e.code === "BOOKING_NOT_AVAILABLE")
         setError("That session just filled up. Pick another time.");
       else setError((e as Error).message);
@@ -273,7 +253,7 @@ function BookPanel({
         <p className="text-xs uppercase tracking-[0.18em] text-gold">Book this experience</p>
         <p className="mt-1">
           <span className="font-serif text-3xl">{inr(activity.price)}</span>
-          <span className="text-sm text-mist/70"> / person</span>
+          <span className="text-sm text-mist/70"> / person + GST</span>
         </p>
       </div>
       <div className="space-y-4 p-6">
@@ -296,7 +276,7 @@ function BookPanel({
             <button
               type="button"
               aria-label="Fewer"
-              onClick={() => setPeople((p) => Math.max(1, p - 1))}
+              onClick={() => setPeople(Math.max(1, people - 1))}
               disabled={people <= 1}
               className="grid h-8 w-8 place-items-center rounded-full border border-line hover:border-forest disabled:opacity-30"
             >
@@ -306,7 +286,7 @@ function BookPanel({
             <button
               type="button"
               aria-label="More"
-              onClick={() => setPeople((p) => Math.min(max, p + 1))}
+              onClick={() => setPeople(Math.min(max, people + 1))}
               disabled={people >= max}
               className="grid h-8 w-8 place-items-center rounded-full border border-line hover:border-forest disabled:opacity-30"
             >
@@ -323,7 +303,7 @@ function BookPanel({
             <span>{inr(subtotal)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-fg">Taxes & fees (11%)</span>
+            <span className="text-muted-fg">GST (18%)</span>
             <span>{inr(tax)}</span>
           </div>
           <div className="flex items-center justify-between border-t border-line pt-3">
@@ -335,6 +315,7 @@ function BookPanel({
         {error && <p className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
 
         {paused && pause && <PausedNotice message={pause.message} />}
+        <TestModeNote />
 
         <button
           type="button"
@@ -347,7 +328,7 @@ function BookPanel({
         </button>
         <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-fg">
           <Zap className="h-3.5 w-3.5 shrink-0 text-gold" />
-          <span>Instant confirmation — no host approval needed.</span>
+          <span>Your place is confirmed as soon as you pay.</span>
         </p>
       </div>
     </div>

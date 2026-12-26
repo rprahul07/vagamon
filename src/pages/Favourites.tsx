@@ -6,10 +6,9 @@ import { EmptyState, ErrorState, Rating, SkeletonCard } from "../components/ui/P
 import { FavoriteButton } from "../components/ui/Shared";
 import { useFavorites } from "../hooks/queries";
 import { inr } from "../lib/format";
-import { imageFor } from "../lib/photos";
+import { imageFor, smallPhoto } from "../lib/photos";
 
 const ROUTE = { hotel: "/stays", activity: "/experiences", destination: "/places" } as const;
-const PHOTO_KIND = { hotel: "stay", activity: "activity", destination: "place" } as const;
 
 export default function Favourites() {
   const { data, isLoading, error, refetch } = useFavorites();
@@ -20,7 +19,7 @@ export default function Favourites() {
       <h1 className="mt-1 font-serif text-4xl sm:text-5xl">Your wishlist</h1>
 
       <div className="mt-10">
-        {error ? (
+        {error && !data ? (
           <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
         ) : isLoading ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -32,7 +31,7 @@ export default function Favourites() {
           <EmptyState
             icon={<Heart className="h-8 w-8" />}
             title="Nothing saved yet"
-            hint="Tap the heart on any stay, experience or place to keep it here."
+            hint="Tap the heart on a stay to keep it here."
             action={<Link to="/stays" className="btn-primary mt-2">Find something to save</Link>}
           />
         ) : (
@@ -42,7 +41,7 @@ export default function Favourites() {
                 <Link to={`${ROUTE[f.kind]}/${f.entity.id}`} className="surface group block overflow-hidden shadow-soft hover:shadow-lift">
                   <div className="relative h-48 overflow-hidden">
                     <img
-                      src={imageFor(PHOTO_KIND[f.kind], { id: f.entity.id, coverImageUrl: f.entity.imageUrl })}
+                      src={smallPhoto(imageFor({ id: f.entity.id, coverImageUrl: f.entity.imageUrl }))}
                       alt={f.entity.name}
                       className="zoom-img"
                     />

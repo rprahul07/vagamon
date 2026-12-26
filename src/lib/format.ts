@@ -35,6 +35,10 @@ export function addDays(d: Date, days: number): Date {
   return next;
 }
 
+/** The API's own limits on a stay, so a date it would refuse can't be picked. */
+export const MAX_NIGHTS = 30;
+export const MAX_DAYS_AHEAD = 365;
+
 /** Whole nights between two ISO dates, floored at 1. */
 export function nightsBetween(checkIn: string, checkOut: string): number {
   const ms = new Date(checkOut).getTime() - new Date(checkIn).getTime();
@@ -85,7 +89,7 @@ export function paymentWindow(dueIso: string | null): string {
   if (left <= 0) return "Payment overdue";
   const hours = Math.floor(left / 3_600_000);
   if (hours < 1) return `Pay within ${Math.max(1, Math.floor(left / 60_000))} min`;
-  if (hours < 24) return `Pay within ${hours}h`;
+  if (hours < 24) return `Pay within ${hours} ${hours === 1 ? "hour" : "hours"}`;
   const days = Math.floor(hours / 24);
   return `Pay within ${days} ${days === 1 ? "day" : "days"}`;
 }
