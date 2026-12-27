@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { ApiError } from "../lib/api";
 import { openCheckout, preloadCheckout } from "../lib/razorpay";
 import type { Booking, PaymentTarget } from "../lib/types";
-import { createPaymentOrder, keys, profileQuery, verifyPayment } from "./queries";
+import { checkPayment, createPaymentOrder, keys, type PaymentOrder, profileQuery, verifyPayment } from "./queries";
 import { useAuth } from "./useAuth";
 
 /** The guest has paid, but the reply confirming it never reached us. */
@@ -49,4 +49,33 @@ export function usePay() {
       qc.invalidateQueries({ queryKey: ["booking"] });
     }
   };
+}
+
+const CHECK_EVERY_MS = 6_000;
+const CHECKS = 20;
+
+/**
+ * Follows an order whose window the guest closed. A UPI payment made from
+ * another phone can still go through, or fail, for a minute or two after that.
+ */
+export function usePaymentOutcome(order: PaymentOrder | undefined) {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ["payment", order?.orderId],
+    queryFn: () => checkPayment(order!),
+    enabled: !!order,
+    gcTime: 0,
+    refetchInterval: ({ state }) => {
+      const open = !state.data || state.data.outcome === "pending" || state.data.outcome === "none";
+      return open && state.dataUpdateCount + state.errorUpdateCount < CHECKS ? CHECK_EVERY_MS : false;
+    },
+  });
+
+  const outcome = data?.outcome;
+  useEffect(() => {
+    if (outcome !== "paid" && outcome !== "refunded") return;
+    qc.invalidateQueries({ queryKey: keys.bookings });
+    qc.invalidateQueries({ queryKey: ["booking"] });
+  }, [outcome, qc]);
+  return outcome;
 }

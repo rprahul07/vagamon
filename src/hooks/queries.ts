@@ -197,6 +197,8 @@ export interface PaymentOrder {
   amountRupees: number;
   currency: string;
   keyId: string;
+  /** An earlier try on this order that brought no money. */
+  lastAttemptId: string | null;
 }
 
 /** Opens a Razorpay order. The server works out the amount, never the browser. */
@@ -204,6 +206,15 @@ export const createPaymentOrder = (target: PaymentTarget) => api.post<PaymentOrd
 
 /** Confirms a payment, and with it the booking it was for. */
 export const verifyPayment = (result: RazorpaySuccess) => api.post<Booking>("/payments/verify", result);
+
+export type PaymentOutcome = "paid" | "refunded" | "failed" | "pending" | "none";
+
+/** How this try at an order ended so far, asked of Razorpay by the server. */
+export const checkPayment = ({ orderId, lastAttemptId }: PaymentOrder) =>
+  api.post<{ outcome: PaymentOutcome; bookingId: string | null }>("/payments/check", {
+    razorpayOrderId: orderId,
+    lastAttemptId,
+  });
 
 // -------------------------------------------------------------- favorites
 

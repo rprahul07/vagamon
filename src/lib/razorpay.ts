@@ -32,10 +32,14 @@ declare global {
   }
 }
 
+/** The guest closed the window, and it didn't say how the payment ended. */
 export class PaymentDismissed extends Error {
-  constructor() {
+  readonly order: PaymentOrder;
+
+  constructor(order: PaymentOrder) {
     super("Payment window closed");
     this.name = "PaymentDismissed";
+    this.order = order;
   }
 }
 
@@ -95,7 +99,7 @@ export async function openCheckout(
           razorpayPaymentId: res.razorpay_payment_id,
           razorpaySignature: res.razorpay_signature,
         }),
-      modal: { ondismiss: () => reject(failure ? new Error(failure) : new PaymentDismissed()) },
+      modal: { ondismiss: () => reject(failure ? new Error(failure) : new PaymentDismissed(order)) },
     });
 
     rzp.on("payment.failed", (r) => {

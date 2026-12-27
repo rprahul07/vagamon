@@ -17,9 +17,9 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { Badge, ErrorState, Spinner } from "../components/ui/Primitives";
 import { BackLink, NavigateLink, TestModeNote } from "../components/ui/Shared";
-import { useBooking, useCancelBooking, useHotel } from "../hooks/queries";
+import { type PaymentOrder, useBooking, useCancelBooking, useHotel } from "../hooks/queries";
 import { usePageTitle } from "../hooks/usePageTitle";
-import { PaymentUnconfirmed, usePay } from "../hooks/usePay";
+import { PaymentUnconfirmed, usePay, usePaymentOutcome } from "../hooks/usePay";
 import { bookingStatusLabel, clockFromTime, inr, longDate, paymentWindow } from "../lib/format";
 import { imageFor } from "../lib/photos";
 import { PaymentDismissed } from "../lib/razorpay";
@@ -260,6 +260,21 @@ function AboutTheStay({ booking: b, hotelId }: { booking: BookingDetail; hotelId
   );
 }
 
+type Notice = { tone: "error" | "info"; text: string };
+
+/** What a guest reads after closing the payment window. */
+const AFTER_CLOSING: Record<"failed" | "refunded" | "open", Notice> = {
+  failed: {
+    tone: "error",
+    text: "Your payment didn't go through, so this stay isn't confirmed. If your bank shows a debit, the money comes back by itself. You can try again.",
+  },
+  refunded: {
+    tone: "error",
+    text: "This stay was no longer available when your payment arrived, so we're sending the money back in full. Banks usually take 5 to 7 working days.",
+  },
+  open: { tone: "info", text: "You closed the payment window. If you did pay, this page updates by itself." },
+};
+
 /**
  * Pays for an approved stay. Only the booking's id is sent, so the server
  * decides the amount and a tampered client can't pay less than the quote.
@@ -269,18 +284,25 @@ function PayNow({ booking: b }: { booking: BookingDetail }) {
   const [busy, setBusy] = useState(false);
   // Paid, and waiting for the server to find out. Paying again would be wrong.
   const [confirming, setConfirming] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "error" | "info"; text: string } | null>(null);
+  const [error, setError] = useState<string>();
+  const [closedOrder, setClosedOrder] = useState<PaymentOrder>();
+  const outcome = usePaymentOutcome(closedOrder);
+  const msg: Notice | undefined = error
+    ? { tone: "error", text: error }
+    : closedOrder
+      ? AFTER_CLOSING[outcome === "failed" || outcome === "refunded" ? outcome : "open"]
+      : undefined;
 
   async function pay() {
-    setMsg(null);
+    setError(undefined);
+    setClosedOrder(undefined);
     setBusy(true);
     try {
       await startPayment({ bookingId: b.id }, `${b.title} · ${b.confirmationCode}`);
     } catch (e) {
       if (e instanceof PaymentUnconfirmed) setConfirming(true);
-      else if (e instanceof PaymentDismissed)
-        setMsg({ tone: "info", text: "You closed the payment window. If you did pay, this page updates by itself." });
-      else setMsg({ tone: "error", text: (e as Error).message });
+      else if (e instanceof PaymentDismissed) setClosedOrder(e.order);
+      else setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -310,7 +332,7 @@ function PayNow({ booking: b }: { booking: BookingDetail }) {
       <p className="mt-2 font-serif text-3xl">{inr(b.totalAmount)}</p>
       <p className="mt-1 text-sm opacity-80">{paymentWindow(b.paymentDueAt)}</p>
       {msg && (
-        <p className={`mt-3 rounded-xl px-3 py-2 text-sm ${msg.tone === "error" ? "bg-danger/15 text-danger" : "bg-white/50"}`}>
+        <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-sm ${msg.tone === "error" ? "bg-danger/15 text-danger" : "bg-white/50"}`}>
           {msg.text}
         </p>
       )}
