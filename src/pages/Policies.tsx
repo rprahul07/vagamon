@@ -1,19 +1,30 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { SupportLines } from "../components/ui/SupportLines";
 import { useSiteSettings } from "../hooks/queries";
 import { usePageTitle } from "../hooks/usePageTitle";
 
 const UPDATED = "26 December 2026";
 
-/** The pages Razorpay asks for, plus privacy. All share one plain layout. */
-function PolicyPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
+/** The pages Razorpay asks for. All share one plain layout. */
+function PolicyPage({
+  title,
+  intro,
+  dated = true,
+  children,
+}: {
+  title: string;
+  intro: ReactNode;
+  dated?: boolean;
+  children: ReactNode;
+}) {
   usePageTitle(title);
   return (
     <article className="container-page max-w-3xl pb-10 pt-32">
       <p className="eyebrow">Help</p>
       <h1 className="mt-1 font-serif text-4xl sm:text-5xl">{title}</h1>
-      <p className="mt-3 text-xs text-muted-fg">Last updated {UPDATED}</p>
+      {dated && <p className="mt-3 text-xs text-muted-fg">Last updated {UPDATED}</p>}
       <p className="mt-6 text-lg leading-relaxed text-ink/85">{intro}</p>
       {children}
     </article>
@@ -36,6 +47,46 @@ function To({ to, children }: { to: string; children: ReactNode }) {
     <Link to={to} className="font-semibold text-forest underline underline-offset-4 hover:no-underline">
       {children}
     </Link>
+  );
+}
+
+export function About() {
+  const support = useSiteSettings().data?.support;
+  return (
+    <PolicyPage
+      title="About us"
+      dated={false}
+      intro={
+        <>
+          VagamonHub is a website and app for booking resorts, villas and homestays in Vagamon, a hill town in Idukki,
+          Kerala.{support?.businessName && ` It is run by ${support.businessName}.`}
+        </>
+      }
+    >
+      <Section title="What we do">
+        <p>
+          Each stay is run by its own owner and team. We show its photos, rooms and prices, pass on your request and
+          messages, and take your payment online.
+        </p>
+      </Section>
+      <Section title="How booking works">
+        <ul>
+          <li>Choose your dates and send a request. This is free.</li>
+          <li>The property checks that it has a room for you and approves the request.</li>
+          <li>You pay online through Razorpay, and your stay is confirmed with a booking code.</li>
+        </ul>
+      </Section>
+      <Section title="Reach us">
+        <p>
+          For help with a booking, a payment or your account, <To to="/contact">contact us</To>.
+        </p>
+      </Section>
+      <SupportLines
+        support={support}
+        className="mt-5"
+        linkClassName="font-semibold text-forest underline-offset-4 hover:underline"
+      />
+    </PolicyPage>
   );
 }
 

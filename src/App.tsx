@@ -22,6 +22,7 @@ const Taxi = lazy(() => import("./pages/Taxi"));
 const SignIn = lazy(() => import("./pages/SignIn"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Contact = lazy(() => import("./pages/Contact"));
+const About = lazy(() => import("./pages/Policies").then((m) => ({ default: m.About })));
 const Pricing = lazy(() => import("./pages/Policies").then((m) => ({ default: m.Pricing })));
 const Refunds = lazy(() => import("./pages/Policies").then((m) => ({ default: m.Refunds })));
 const Shipping = lazy(() => import("./pages/Policies").then((m) => ({ default: m.Shipping })));
@@ -105,6 +106,7 @@ export default function App() {
               <Route path="/signin" element={<Page><SignIn /></Page>} />
               <Route path="/reset-password" element={<Page><ResetPassword /></Page>} />
               <Route path="/contact" element={<Page><Contact /></Page>} />
+              <Route path="/about" element={<Page><About /></Page>} />
               <Route path="/pricing" element={<Page><Pricing /></Page>} />
               <Route path="/refunds" element={<Page><Refunds /></Page>} />
               <Route path="/shipping" element={<Page><Shipping /></Page>} />

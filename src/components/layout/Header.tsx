@@ -22,6 +22,7 @@ const LIGHT_ROUTES = [
   "/favourites",
   "/notifications",
   "/reset-password",
+  "/about",
   "/contact",
   "/pricing",
   "/refunds",

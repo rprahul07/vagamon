@@ -13,6 +13,7 @@ const ACCOUNT = [
 ];
 
 const HELP = [
+  { to: "/about", label: "About us" },
   { to: "/contact", label: "Contact us" },
   { to: "/pricing", label: "Pricing details" },
   { to: "/refunds", label: "Cancellation and refunds" },
