@@ -332,7 +332,7 @@ function PayNow({ booking: b }: { booking: BookingDetail }) {
       <p className="mt-2 font-serif text-3xl">{inr(b.totalAmount)}</p>
       <p className="mt-1 text-sm opacity-80">{paymentWindow(b.paymentDueAt)}</p>
       {msg && (
-        <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-sm ${msg.tone === "error" ? "bg-danger/15 text-danger" : "bg-white/50"}`}>
+        <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-sm ${msg.tone === "error" ? "bg-white/90 font-medium text-danger" : "bg-white/50"}`}>
           {msg.text}
         </p>
       )}
